@@ -219,6 +219,14 @@
       ]
     },
     {
+      "id": "dataset:PDB",
+      "label": "PDB",
+      "type": "dataset",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
       "id": "metric:AUC",
       "label": "AUC",
       "type": "metric",
@@ -496,6 +504,14 @@
     },
     {
       "source": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
+      "target": "dataset:PDB",
+      "type": "使用数据集",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "source": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
       "target": "metric:AUC",
       "type": "报告指标",
       "papers": [
@@ -600,8 +616,8 @@
     }
   ],
   "analysis": {
-    "node_count": 35,
-    "edge_count": 38,
+    "node_count": 36,
+    "edge_count": 39,
     "shared_entities": [
       {
         "entity": "环肽",
@@ -657,7 +673,7 @@
       "method": 7,
       "concept": 9,
       "task": 6,
-      "dataset": 3,
+      "dataset": 4,
       "metric": 7
     },
     "networkx_nodes": "NetworkX 未安装，使用内置图结构",

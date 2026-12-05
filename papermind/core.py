@@ -20,19 +20,42 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 CHUNK_SIZE = 1200
 CHUNK_OVERLAP = 200
 
-SECTION_NAMES = ["摘要", "引言", "方法", "数据集", "实验结果", "结论"]
+# 章节名同时支持中文与英文，使真实英文 PDF 也能正确切分
+SECTION_NAMES = [
+    "摘要", "引言", "方法", "数据集", "实验结果", "结论",
+    "Abstract", "Introduction", "Methods", "Method", "Dataset", "Results", "Conclusion",
+]
 
-TASK_KEYWORDS = ["结构预测", "序列设计", "活性预测", "序列优化", "分子性质预测", "候选生成"]
+# 句式触发词：中英双语，覆盖真实英文论文
+CONTRIBUTION_CUES = ["提出", "引入", "结合", "本文", "propose", "present", "introduce", "we develop", "we design"]
+RESULT_CUES = ["实验", "结果", "提升", "取得", "优于", "results show", "achieve", "outperform", "we demonstrate", "improves"]
+LIMITATION_CUES = ["局限", "不足", "差距", "仍存在", "limitation", "however", "remains a challenge", "drawback"]
+FUTURE_CUES = ["未来", "后续", "future work", "future studies", "in future"]
+PROBLEM_CUES = ["关键", "问题", "挑战", "需要", "困难", "成本", "效率", "challenge", "problem", "need", "cost", "efficient"]
+
+TASK_KEYWORDS = [
+    "结构预测", "序列设计", "活性预测", "序列优化", "分子性质预测", "候选生成",
+    "structure prediction", "sequence design", "activity prediction", "sequence optimization",
+    "property prediction", "candidate generation", "drug discovery", "molecule generation",
+]
 METHOD_KEYWORDS = [
     "CycloGraph", "MultiTask-AMP", "ProteinMPNN", "ESM-2", "图神经网络",
     "图注意力网络", "主动学习", "一维卷积", "双向长短期记忆网络", "CNN", "SVM",
     "随机采样", "分子动力学模拟",
+    "diffusion model", "diffusion modeling", "generative model", "generative AI",
+    "large language model", "transformer", "graph neural network", "active learning",
+    "molecular dynamics", "reinforcement learning", "Bayesian optimization", "fine-tuning",
 ]
-DATASET_KEYWORDS = ["CYCLOPep-DB", "AMPdb", "PeptideBench"]
-METRIC_KEYWORDS = ["RMSD", "TM-score", "AUC", "敏感性", "Hit rate", "结合亲和力", "最小抑菌浓度"]
+DATASET_KEYWORDS = ["CYCLOPep-DB", "AMPdb", "PeptideBench", "PDB", "UniProt", "ChEMBL", "ZINC", "MoleculeNet"]
+METRIC_KEYWORDS = [
+    "RMSD", "TM-score", "AUC", "敏感性", "Hit rate", "结合亲和力", "最小抑菌浓度",
+    "precision", "recall", "F1", "accuracy", "ROC-AUC", "MIC", "specificity",
+]
 CONCEPT_KEYWORDS = [
     "环肽", "抗菌肽", "多肽设计", "结构预测", "序列设计", "活性预测",
     "深度学习", "图神经网络", "主动学习", "蛋白质语言模型", "耐药菌", "药物发现",
+    "antimicrobial peptide", "cyclic peptide", "peptide design", "protein language model",
+    "deep learning", "drug discovery", "antibiotic", "low toxicity",
 ]
 
 SCHEMA_VERSION = "1.0"
@@ -98,6 +121,11 @@ def parse_metadata(text: str, fallback: str) -> Dict[str, Any]:
             result["year"] = re.sub(r"\D", "", ln)[:4]
         elif ln.startswith("来源：") or ln.startswith("Source:"):
             result["venue"] = ln.split("：", 1)[-1].split(":", 1)[-1].strip()
+    # 兜底：从文件名/正文前几行提取 4 位年份（如 2026-NC-...）
+    if not result["year"]:
+        m = re.search(r"(19|20)\d{2}", fallback + " " + " ".join(lines[:5]))
+        if m:
+            result["year"] = m.group(0)
     return result
 
 
@@ -152,13 +180,17 @@ def chunk_text(doc: Dict[str, Any], chunk_size: int = CHUNK_SIZE, overlap: int =
 
 
 def _sentences(text: str) -> List[str]:
-    return [s.strip() for s in re.split(r"[。！？!?]", text) if s.strip()]
+    # 同时支持中文句号与英文句号/分号；先按换行拆，再按标点拆，避免英文长段落混成一句
+    parts = re.split(r"[\n\r]+|[。！？!?;；]", text)
+    return [s.strip() for s in parts if s.strip()]
 
 
 def _pick(text: str, keywords: Iterable[str]) -> List[str]:
+    """大小写不敏感地匹配术语，命中后返回词表中的标准写法。"""
+    lowered = text.lower()
     found = []
     for kw in keywords:
-        if kw.lower() in text.lower() and kw not in found:
+        if kw.lower() in lowered and kw not in found:
             found.append(kw)
     return found
 
@@ -176,8 +208,12 @@ def extract_paper(doc: Dict[str, Any], llm_client: Optional[Any] = None) -> Dict
     Schema 参考 llm-literature-knowledge-graph，字段参考 AcademicRAG 的 constructs/methods/claims。
     """
     sections = split_sections(doc["text"])
-    abstract = sections.get("摘要", "") or sections.get("正文", "")[:300]
+    abstract = (
+        sections.get("摘要") or sections.get("Abstract")
+        or sections.get("正文", "")[:300]
+    )
     all_text = doc["text"]
+    llm_error = ""
 
     if llm_client is not None:
         try:
@@ -188,20 +224,19 @@ def extract_paper(doc: Dict[str, Any], llm_client: Optional[Any] = None) -> Dict
                 data.setdefault("schema_version", SCHEMA_VERSION)
                 data.setdefault("extractor", "llm")
                 return data
-        except Exception:
-            pass
+        except Exception as exc:
+            # 把失败原因随结果返回，方便界面提示，而不是静默回退
+            llm_error = f"{type(exc).__name__}: {exc}"
 
-    research_problem = _first_sentence_with(
-        sections.get("引言", "") or all_text,
-        ["关键", "问题", "挑战", "需要", "困难", "成本", "效率"],
-    ) or _sentences(all_text)[0] if _sentences(all_text) else ""
+    intro = sections.get("引言", "") or sections.get("Introduction", "") or all_text
+    research_problem = _first_sentence_with(intro, PROBLEM_CUES) or (_sentences(all_text)[0] if _sentences(all_text) else "")
 
-    contributions = [s for s in _sentences(all_text) if any(k in s for k in ["提出", "引入", "结合", "本文"] )][:3]
-    main_results = [s for s in _sentences(all_text) if any(k in s for k in ["实验", "结果", "提升", "取得", "优于"])][:3]
-    limitations = [s for s in _sentences(all_text) if any(k in s for k in ["局限", "不足", "差距", "仍存在"])][:2]
-    future_work = [s for s in _sentences(all_text) if any(k in s for k in ["未来", "后续"])]
+    contributions = [s for s in _sentences(all_text) if any(k.lower() in s.lower() for k in CONTRIBUTION_CUES)][:3]
+    main_results = [s for s in _sentences(all_text) if any(k.lower() in s.lower() for k in RESULT_CUES)][:3]
+    limitations = [s for s in _sentences(all_text) if any(k.lower() in s.lower() for k in LIMITATION_CUES)][:2]
+    future_work = [s for s in _sentences(all_text) if any(k.lower() in s.lower() for k in FUTURE_CUES)]
 
-    method_text = f"{doc['title']} {abstract} {sections.get('方法', '')}"
+    method_text = f"{doc['title']} {abstract} {sections.get('方法', '')} {sections.get('Methods', '')} {sections.get('Method', '')}"
     methods = _pick(method_text, METHOD_KEYWORDS)
     tasks = _pick(all_text, TASK_KEYWORDS)
     datasets = _pick(all_text, DATASET_KEYWORDS)
@@ -212,6 +247,7 @@ def extract_paper(doc: Dict[str, Any], llm_client: Optional[Any] = None) -> Dict
     return {
         "schema_version": SCHEMA_VERSION,
         "extractor": "heuristic",
+        "llm_error": llm_error,
         "doc_id": doc["doc_id"],
         "source_file": doc["source_file"],
         "title": doc["title"],
@@ -223,7 +259,7 @@ def extract_paper(doc: Dict[str, Any], llm_client: Optional[Any] = None) -> Dict
         "task": "、".join(tasks) if tasks else "未识别",
         "method_name": "、".join(methods) if methods else "未识别",
         "contributions": contributions,
-        "methodology": sections.get("方法", "")[:500],
+        "methodology": (sections.get("方法") or sections.get("Methods") or sections.get("Method", ""))[:500],
         "datasets": datasets,
         "baselines": baselines,
         "metrics": metrics,
@@ -236,7 +272,7 @@ def extract_paper(doc: Dict[str, Any], llm_client: Optional[Any] = None) -> Dict
             "datasets": 0.95 if datasets else 0.3,
             "baselines": 0.8 if baselines else 0.4,
             "metrics": 0.95 if metrics else 0.3,
-            "methodology": 0.85 if sections.get("方法") else 0.4,
+            "methodology": 0.85 if (sections.get("方法") or sections.get("Methods") or sections.get("Method")) else 0.4,
         },
     }
 

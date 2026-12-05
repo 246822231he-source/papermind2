@@ -107,9 +107,21 @@ with st.sidebar:
     st.caption(preset["note"])
     st.markdown(f"领取免费 Key：[{preset['signup']}]({preset['signup']})")
     mode = st.radio("选择 LLM 模式", ["OpenAI 兼容 API（推荐）", "内置规则（无需密钥）"], index=0)
-    api_key = st.text_input("API Key", type="password", help="只在当前会话使用，不写入文件；留空会自动回退到内置规则")
-    base_url = st.text_input("Base URL", value=preset["base_url"])
-    model = st.text_input("模型名", value=preset["model"])
+    # 优先读输入框；留空时回退到环境变量 / Streamlit Secrets，使云端 Secrets 配置生效
+    env_key = os.getenv("OPENAI_API_KEY", "")
+    api_key = st.text_input(
+        "API Key",
+        type="password",
+        value=env_key,
+        help="留空会自动回退到内置规则。云端部署请在 Secrets 配置 OPENAI_API_KEY，会自动读取。",
+    )
+    base_url = st.text_input("Base URL", value=os.getenv("OPENAI_BASE_URL") or preset["base_url"])
+    model = st.text_input("模型名", value=os.getenv("OPENAI_MODEL") or preset["model"])
+    if mode.startswith("OpenAI"):
+        if api_key:
+            st.success(f"已启用免费 AI 抽取：{model}")
+        else:
+            st.info("当前无 API Key，将使用内置规则模式（已支持中英文论文）。")
 
     st.header("③ 运行")
     chunk_size = st.slider("分块字符数", 600, 2000, 1200, step=100)
@@ -153,6 +165,18 @@ if run_btn:
                 st.session_state.chunks = chunks
                 st.session_state.graph = graph
                 st.session_state.processed = True
+                extractor_modes = {p.get("extractor") for p in papers}
+                llm_errors = [p.get("llm_error") for p in papers if p.get("llm_error")]
+                if llm_errors:
+                    st.warning(
+                        "大模型调用失败，已自动回退到规则模式。原因："
+                        + llm_errors[0]
+                        + "。请检查 API Key 是否有效、模型名是否正确、预算/额度是否充足。"
+                    )
+                elif extractor_modes == {"llm"}:
+                    st.success("本次使用大模型抽取（LLM 模式）。")
+                else:
+                    st.info("本次使用内置规则抽取（支持中英文论文）。配置 API Key 可启用大模型。")
                 st.success(f"完成：{len(papers)} 篇论文，{len(chunks)} 个文本块，{graph['analysis']['node_count']} 个图谱节点。")
             except Exception as exc:
                 st.error(f"解析失败：{exc}")
