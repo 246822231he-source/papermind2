@@ -1,0 +1,8 @@
+# PaperMind 运行依赖（精简版）
+# 核心流程只用 Python 标准库；以下两项用于 Streamlit 界面和 PDF 解析
+streamlit>=1.30
+pypdf>=4.0
+
+# 说明：
+# - NetworkX / PyVis / FAISS / sentence-transformers 均为可选增强，当前版本未使用，不列入以加快云端构建。
+# - 大模型调用通过标准库 urllib 实现，无需 openai 包；只需在 Secrets 中配置 API Key。

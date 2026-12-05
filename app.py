@@ -1,0 +1,258 @@
+"""PaperMind Streamlit application.
+
+启动：
+    streamlit run app.py
+
+借鉴：
+- AcademicRAG：侧边栏配置、论文处理流水线、论文对比工具。
+- PaperQA2：检索证据→摘要→带引用回答。
+- llm-literature-knowledge-graph：schema-first 抽取、mock/真实 LLM 切换、图谱导出。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+from typing import Any, Dict, List
+
+import streamlit as st
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, ROOT)
+
+from papermind.core import (  # noqa: E402
+    answer_question,
+    build_graph,
+    chunk_text,
+    compare_papers,
+    extract_all,
+    generate_report,
+    load_documents,
+    split_sections,
+)
+from papermind.graph_export import export_html  # noqa: E402
+from papermind.llm import (  # noqa: E402
+    DEFAULT_PRESET,
+    FREE_MODEL_PRESETS,
+    OpenAICompatibleClient,
+    get_llm_client,
+    get_preset,
+)
+
+st.set_page_config(page_title="PaperMind", page_icon="📚", layout="wide")
+
+st.markdown(
+    """
+    <style>
+    .block-container {padding-top: 2rem;}
+    .stTabs [data-baseweb="tab"] {font-weight: 700;}
+    .metric-card {background:#f3f7f1;border-radius:12px;padding:12px;}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+st.title("📚 PaperMind · AI 科研论文分析与知识图谱平台")
+st.caption("Research Intelligence · Literature Mining · Knowledge Graph｜课程演示版")
+st.caption("主题示范：多肽智能设计（环肽结构预测 / 抗菌肽设计 / 活性预测）")
+
+
+def _demo_paths() -> List[str]:
+    import glob
+    return sorted(glob.glob(os.path.join(ROOT, "demo_data", "*.txt")))
+
+
+def _save_uploads(files) -> List[str]:
+    if not files:
+        return []
+    folder = os.path.join(ROOT, "temp_uploads")
+    os.makedirs(folder, exist_ok=True)
+    paths = []
+    for f in files:
+        path = os.path.join(folder, f.name)
+        with open(path, "wb") as out:
+            out.write(f.getbuffer())
+        paths.append(path)
+    return paths
+
+
+def _init_state() -> None:
+    for key in ["docs", "papers", "chunks", "graph", "processed"]:
+        if key not in st.session_state:
+            st.session_state[key] = None if key != "processed" else False
+
+
+_init_state()
+
+with st.sidebar:
+    st.header("① 论文来源")
+    uploaded = st.file_uploader(
+        "上传论文 PDF / TXT / MD",
+        type=["pdf", "txt", "md"],
+        accept_multiple_files=True,
+    )
+    use_demo = st.checkbox("使用示范论文库（3 篇多肽主题）", value=True)
+    st.caption("PDF 解析需要 pypdf；未安装时请上传 TXT/MD。")
+
+    st.header("② 抽取模式")
+    preset_name = st.selectbox(
+        "免费模型预设",
+        list(FREE_MODEL_PRESETS.keys()),
+        index=list(FREE_MODEL_PRESETS.keys()).index(DEFAULT_PRESET),
+        help="默认使用永久免费的智谱 GLM-4-Flash",
+    )
+    preset = get_preset(preset_name)
+    st.caption(preset["note"])
+    st.markdown(f"领取免费 Key：[{preset['signup']}]({preset['signup']})")
+    mode = st.radio("选择 LLM 模式", ["OpenAI 兼容 API（推荐）", "内置规则（无需密钥）"], index=0)
+    api_key = st.text_input("API Key", type="password", help="只在当前会话使用，不写入文件；留空会自动回退到内置规则")
+    base_url = st.text_input("Base URL", value=preset["base_url"])
+    model = st.text_input("模型名", value=preset["model"])
+
+    st.header("③ 运行")
+    chunk_size = st.slider("分块字符数", 600, 2000, 1200, step=100)
+    run_btn = st.button("开始解析论文库", type="primary", use_container_width=True)
+
+
+def _get_client():
+    if mode.startswith("OpenAI"):
+        if not api_key:
+            st.warning(
+                "未填写 API Key，已自动回退到内置规则模式。"
+                f"如需免费 AI 抽取，请到 {preset['signup']} 免费领取 Key 并填入左侧。"
+            )
+            return None
+        try:
+            return OpenAICompatibleClient(api_key=api_key, base_url=base_url, model=model)
+        except Exception as exc:
+            st.warning(f"LLM 初始化失败：{exc}；已回退到内置规则模式。")
+            return None
+    return get_llm_client()
+
+
+if run_btn:
+    paths = _save_uploads(uploaded)
+    if use_demo:
+        paths = _demo_paths() + paths
+    if not paths:
+        st.error("请上传论文，或勾选使用示范论文库。")
+    else:
+        with st.spinner(f"正在解析 {len(paths)} 篇论文…"):
+            try:
+                docs = load_documents(paths)
+                client = _get_client()
+                papers = extract_all(docs, llm_client=client)
+                chunks = []
+                for doc in docs:
+                    chunks.extend(chunk_text(doc, chunk_size=chunk_size, overlap=min(200, chunk_size // 4)))
+                graph = build_graph(papers)
+                st.session_state.docs = docs
+                st.session_state.papers = papers
+                st.session_state.chunks = chunks
+                st.session_state.graph = graph
+                st.session_state.processed = True
+                st.success(f"完成：{len(papers)} 篇论文，{len(chunks)} 个文本块，{graph['analysis']['node_count']} 个图谱节点。")
+            except Exception as exc:
+                st.error(f"解析失败：{exc}")
+
+
+if not st.session_state.processed:
+    st.info("请在左侧配置论文来源，然后点击“开始解析论文库”。也可以直接运行 `python3 run_demo.py` 查看离线演示。")
+    st.stop()
+
+papers: List[Dict[str, Any]] = st.session_state.papers
+chunks = st.session_state.chunks
+graph = st.session_state.graph
+docs = st.session_state.docs
+
+c1, c2, c3, c4 = st.columns(4)
+with c1:
+    st.metric("论文数量", len(papers))
+with c2:
+    st.metric("文本块", len(chunks))
+with c3:
+    st.metric("图谱节点", graph["analysis"]["node_count"])
+with c4:
+    st.metric("跨论文共享实体", len(graph["analysis"]["shared_entities"]))
+
+tab1, tab2, tab3, tab4 = st.tabs(["论文智能解析", "多论文对比", "科研知识图谱", "智能问答（带引用）"])
+
+with tab1:
+    st.subheader("论文结构化抽取结果")
+    options = [p["title"] for p in papers]
+    selected = st.selectbox("选择论文", options)
+    paper = next(p for p in papers if p["title"] == selected)
+
+    col_a, col_b = st.columns([1.2, 1])
+    with col_a:
+        st.markdown(f"**标题：** {paper.get('title', '')}")
+        st.markdown(f"**作者：** {'、'.join(paper.get('authors', []))}")
+        st.markdown(f"**年份 / 来源：** {paper.get('year', '')} / {paper.get('venue', '')}")
+        st.markdown(f"**研究任务：** {paper.get('task', '')}")
+        st.markdown(f"**核心方法：** {paper.get('method_name', '')}")
+        st.markdown(f"**数据集：** {'、'.join(paper.get('datasets', []))}")
+        st.markdown(f"**评价指标：** {'、'.join(paper.get('metrics', []))}")
+        st.markdown("**摘要**")
+        st.write(paper.get("abstract", ""))
+    with col_b:
+        st.markdown("**主要贡献**")
+        st.write("\n".join(f"- {x}" for x in paper.get("contributions", [])))
+        st.markdown("**实验结果**")
+        st.write("\n".join(f"- {x}" for x in paper.get("main_results", [])))
+        st.markdown("**局限与未来工作**")
+        st.write("\n".join(f"- {x}" for x in paper.get("limitations", []) + paper.get("future_work", [])))
+
+    doc = next((d for d in docs if d["doc_id"] == paper["doc_id"]), None)
+    if doc:
+        with st.expander("查看章节切分"):
+            for name, body in split_sections(doc["text"]).items():
+                st.markdown(f"**{name}**")
+                st.write(body[:1200])
+
+    st.download_button(
+        "下载结构化抽取 JSON",
+        data=json.dumps(papers, ensure_ascii=False, indent=2),
+        file_name="papermind_papers.json",
+        mime="application/json",
+    )
+
+with tab2:
+    st.subheader("多篇论文横向对比")
+    rows = compare_papers(papers)
+    st.dataframe(rows, use_container_width=True)
+    report = generate_report(papers, graph)
+    st.markdown("### 自动生成分析报告")
+    st.markdown(report)
+    st.download_button("下载对比报告 Markdown", data=report, file_name="papermind_report.md", mime="text/markdown")
+
+with tab3:
+    st.subheader("科研知识图谱")
+    st.json(graph["analysis"])
+    if graph["analysis"]["shared_entities"]:
+        st.markdown("**跨论文共享实体**")
+        for item in graph["analysis"]["shared_entities"]:
+            st.markdown(f"- {item['entity']}：{item['paper_count']} 篇（{'、'.join(item['papers'])}）")
+
+    out_dir = os.path.join(ROOT, "outputs")
+    os.makedirs(out_dir, exist_ok=True)
+    html_path = os.path.join(out_dir, "graph.html")
+    export_html(graph, html_path)
+    with open(html_path, "r", encoding="utf-8") as f:
+        html_content = f.read()
+    st.components.v1.html(html_content, height=720, scrolling=True)
+    st.download_button("下载知识图谱 HTML", data=html_content, file_name="papermind_graph.html", mime="text/html")
+
+with tab4:
+    st.subheader("基于论文知识库的智能问答")
+    question = st.text_input("输入问题", value="环肽结构预测和序列设计使用了哪些方法？")
+    if st.button("提问", type="primary"):
+        client = _get_client()
+        result = answer_question(question, papers, chunks, llm_client=client)
+        st.markdown(f"**回答（{result['mode']} 模式）**")
+        st.write(result["answer"])
+        st.markdown("**证据来源**")
+        for i, ev in enumerate(result["evidence"][:6], start=1):
+            with st.expander(f"[{i}] {ev['citation']}｜相似度 {ev['score']}"):
+                st.write(ev["text"][:1000])
