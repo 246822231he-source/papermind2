@@ -132,8 +132,12 @@ with st.sidebar:
 
     st.header("③ 运行与显示")
     chunk_size = st.slider("分块字符数", 600, 2000, 1200, step=100)
-    zh_mode = st.checkbox("结果翻译成中文", value=True, help="术语即时翻译；配置 Key 后整句摘要/贡献也由大模型翻译")
-    translate_deep = st.checkbox("整句深度翻译（需 API Key）", value=False, help="调用大模型翻译摘要、贡献、结果、局限；无 Key 或未勾选时只翻译术语")
+    zh_mode = st.checkbox("结果翻译成中文", value=True, help="术语即时翻译；配置 Key 后自动启用大模型整句翻译")
+    translate_deep = st.checkbox(
+        "整句深度翻译（需 API Key）",
+        value=True,
+        help="默认开启。有 Key 时自动翻译摘要/任务/方法/图谱标签/报告；无 Key 时自动回退词典，不影响演示",
+    )
     run_btn = st.button("开始解析论文库", type="primary", use_container_width=True)
 
 
@@ -172,8 +176,8 @@ if run_btn:
                 # 生成展示用中文版：术语词典即时翻译；深度翻译需 LLM 且用户勾选。
                 use_deep = bool(translate_deep and client is not None)
                 papers_zh = translate_papers(papers, client=client, deep=use_deep) if zh_mode else []
-                graph_zh = translate_graph(graph) if zh_mode else {}
-                report_zh = translate_report(generate_report(papers, graph)) if zh_mode else ""
+                graph_zh = translate_graph(graph, client=client, deep=use_deep) if zh_mode else {}
+                report_zh = translate_report(generate_report(papers, graph), client=client, deep=use_deep) if zh_mode else ""
                 st.session_state.docs = docs
                 st.session_state.papers = papers
                 st.session_state.chunks = chunks
@@ -182,8 +186,8 @@ if run_btn:
                 st.session_state.graph_zh = graph_zh
                 st.session_state.report_zh = report_zh
                 st.session_state.translation_note = (
-                    f"大模型整句翻译（{model}）" if use_deep
-                    else ("内置术语词典翻译（配置 Key 并勾选深度翻译可译整句）" if zh_mode else "未开启翻译")
+                    f"大模型整句翻译（{model}，含图谱标签、任务方法与报告）" if use_deep
+                    else ("内置术语词典翻译（未检测到有效 Key，整句可能无法完全翻译）" if zh_mode else "未开启翻译")
                 )
                 st.session_state.processed = True
                 extractor_modes = {p.get("extractor") for p in papers}
@@ -272,8 +276,31 @@ with tab1:
 
 with tab2:
     st.subheader("多篇论文横向对比")
-    rows = compare_papers(show_papers)
-    st.dataframe(rows, use_container_width=True)
+
+    def _brief(value: Any, limit: int = 42) -> str:
+        text = "、".join(value) if isinstance(value, list) else str(value or "")
+        text = text.replace("\n", " ").strip()
+        return text if len(text) <= limit else text[:limit].rstrip("、，, ") + "…"
+
+    full_rows = compare_papers(show_papers)
+    brief_rows = [
+        {
+            "论文": _brief(r["论文"], 34),
+            "年份": r["年份"],
+            "研究任务": _brief(r["研究任务"]),
+            "核心方法": _brief(r["核心方法"]),
+            "数据集": _brief(r["数据集"], 28),
+            "评价指标": _brief(r["评价指标"], 28),
+        }
+        for r in full_rows
+    ]
+    st.dataframe(brief_rows, use_container_width=True, hide_index=True)
+    with st.expander("查看完整对比内容（未截断）"):
+        for r in full_rows:
+            st.markdown(f"**{r['论文']}**（{r['年份']}）")
+            st.markdown(f"- 研究任务：{r['研究任务']}")
+            st.markdown(f"- 核心方法：{r['核心方法']}")
+            st.markdown(f"- 数据集：{r['数据集']}｜评价指标：{r['评价指标']}")
     report = st.session_state.report_zh if zh_mode and st.session_state.report_zh else generate_report(papers, graph)
     st.markdown("### 自动生成分析报告")
     st.markdown(report)
@@ -286,11 +313,20 @@ with tab2:
 
 with tab3:
     st.subheader("科研知识图谱")
-    st.json(show_graph["analysis"])
+    a1, a2, a3, a4 = st.columns(4)
+    with a1:
+        st.metric("节点总数", show_graph["analysis"]["node_count"])
+    with a2:
+        st.metric("关系总数", show_graph["analysis"]["edge_count"])
+    with a3:
+        st.metric("共享实体数", len(show_graph["analysis"]["shared_entities"]))
+    with a4:
+        st.metric("论文节点", show_graph["analysis"].get("type_counts", {}).get("paper", 0))
     if show_graph["analysis"]["shared_entities"]:
         st.markdown("**跨论文共享实体**")
         for item in show_graph["analysis"]["shared_entities"]:
-            st.markdown(f"- {item['entity']}：{item['paper_count']} 篇（{'、'.join(item['papers'])}）")
+            names = "、".join(translate_text(p) if zh_mode else p for p in item["papers"])
+            st.markdown(f"- **{item['entity']}**：{item['paper_count']} 篇论文使用（{names}）")
 
     out_dir = os.path.join(ROOT, "outputs")
     os.makedirs(out_dir, exist_ok=True)

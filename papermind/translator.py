@@ -83,10 +83,85 @@ TERM_ZH: Dict[str, str] = {
     "deep learning": "深度学习",
     "drug discovery": "药物发现",
     "antibiotic": "抗生素",
+    "antibiotics": "抗生素",
     "low toxicity": "低毒性",
+    "low-toxicity": "低毒性",
     "toxicity": "毒性",
+    "cytotoxicity": "细胞毒性",
     "generative": "生成式",
     "generative modeling": "生成式建模",
+    # 论文标题 / 任务句中的高频学术词（来自真实英文论文截图）
+    "de novo": "从头",
+    "de novo design": "从头设计",
+    "high-affinity": "高亲和力",
+    "high affinity": "高亲和力",
+    "affinity": "亲和力",
+    "protein-binding": "蛋白结合",
+    "protein binding": "蛋白结合",
+    "macrocycle": "大环化合物",
+    "macrocycles": "大环化合物",
+    "macrocyclic": "大环",
+    "binders": "结合物",
+    "binder": "结合物",
+    "protein targets": "蛋白靶点",
+    "targets of interest": "目标靶点",
+    "sequence redesign": "序列重设计",
+    "hallucination": "幻觉生成",
+    "cyclization": "环化",
+    "cyclization outcomes": "环化结果",
+    "cyclopeptides": "环肽",
+    "therapeutic cyclopeptides": "治疗性环肽",
+    "protein complexes": "蛋白复合物",
+    "crystal structures": "晶体结构",
+    "X-ray crystal": "X 射线晶体",
+    "backbones": "骨架",
+    "scaffolds": "骨架",
+    "residues": "残基",
+    "machine learning": "机器学习",
+    "platform": "平台",
+    "fully automated": "全自动化",
+    "standardized dataset": "标准化数据集",
+    "dataset of": "数据集",
+    "synthesis": "合成",
+    "optimization": "优化",
+    "potency": "效力",
+    "antimicrobial potency": "抗菌效力",
+    "pathogens": "病原菌",
+    "clinical pathogens": "临床病原菌",
+    "extant organisms": "现存生物体",
+    "novelty": "新颖性",
+    "sequence novelty": "序列新颖性",
+    "consistency": "一致性",
+    "prediction consistency": "预测一致性",
+    "rule-embedded": "规则嵌入",
+    "constrained": "受限",
+    "therapeutics": "治疗",
+    "peptide therapeutics": "多肽疗法",
+    "peptide scaffolds": "多肽骨架",
+    "existing peptide scaffolds": "现有多肽骨架",
+    "design constraints": "设计约束",
+    "practical design constraints": "实际设计约束",
+    "emerging": "新兴",
+    "challenge": "挑战",
+    "remains a challenge": "仍具挑战",
+    "binding": "结合",
+    "protein design": "蛋白质设计",
+    "generative optimization": "生成式优化",
+    "peptide sequences": "多肽序列",
+    "through diffusion": "通过扩散",
+    # 具体模型 / 数据集名（保留英文并补中文）
+    "RFpeptides": "RFpeptides 环肽设计模型",
+    "AlphaFold2": "AlphaFold2 结构预测模型",
+    "AfycDesign": "AfycDesign 环肽设计模型",
+    "CycloBot": "CycloBot 环肽合成平台",
+    "CycloPepper": "CycloPepper 环肽预测平台",
+    "ARCADIAMP": "ARCADIAMP 抗菌肽设计模型",
+    "ApexGO": "ApexGO 优化算法",
+    "Rosetta": "Rosetta 分子设计软件",
+    "DBAASP": "DBAASP 抗菌肽数据库",
+    "X-ray": "X 射线",
+    "LC50": "半数致死浓度（LC50）",
+    "F1 score": "F1 分数",
     # 章节名（仅在整词出现时翻译；句中 Results show 等不误译）
     "Abstract": "摘要",
     "Introduction": "引言",
@@ -112,6 +187,13 @@ DEEP_FIELDS = [
     "abstract", "research_problem", "contributions", "methodology",
     "main_results", "limitations", "future_work",
 ]
+# 整句字段：任务/方法在真实英文论文里常是一整句（如 "Designing macrocyclic binders
+# against protein targets of interest"），必须交给 LLM 翻译，词典无能为力。
+SENTENCE_FIELDS = ["title", "task", "method_name", "research_problem", "abstract"]
+
+
+def _has_english(text: Any) -> bool:
+    return isinstance(text, str) and bool(re.search(r"[A-Za-z]{3}", text))
 
 
 def translate_text(text: Any, client: Optional[Any] = None, deep: bool = False) -> Any:
@@ -150,12 +232,14 @@ def translate_paper(paper: Dict[str, Any], client: Optional[Any] = None, deep: b
             out[key] = _translate_value(out[key])
 
     if deep and client is not None:
-        payload = {k: paper.get(k) for k in DEEP_FIELDS if paper.get(k)}
+        # 把所有需要整句翻译的字段一次性交给 LLM，减少调用次数
+        llm_keys = list(dict.fromkeys(DEEP_FIELDS + SENTENCE_FIELDS))
+        payload = {k: paper.get(k) for k in llm_keys if paper.get(k)}
         if payload:
             try:
                 translated = client.translate(payload)
                 if isinstance(translated, dict):
-                    for key in DEEP_FIELDS:
+                    for key in llm_keys:
                         if key in translated:
                             out[key] = translated[key]
                     out["_translation_mode"] = "llm"
@@ -180,18 +264,49 @@ def translate_papers(papers: List[Dict[str, Any]], client: Optional[Any] = None,
     return [translate_paper(p, client=client, deep=deep) for p in papers]
 
 
-def translate_graph(graph: Dict[str, Any]) -> Dict[str, Any]:
-    """翻译图谱节点标签；节点 id 保持不变，保证边仍能正确连接。"""
+def translate_graph(graph: Dict[str, Any], client: Optional[Any] = None, deep: bool = False) -> Dict[str, Any]:
+    """翻译图谱节点标签；节点 id 保持不变，保证边仍能正确连接。
+
+    deep=True 且有 client 时，把所有节点标签与共享实体一次性交给 LLM 翻译
+    （节点常是论文标题/长短语，词典只能逐词替换，可读性差）。
+    """
     out: Dict[str, Any] = {"nodes": [], "edges": list(graph.get("edges", [])), "analysis": {}}
+
+    # 收集需要翻译的唯一标签，编号后一次性交给 LLM
+    labels = [n.get("label", "") for n in graph.get("nodes", [])]
+    entities = [s.get("entity", "") for s in graph.get("analysis", {}).get("shared_entities", [])]
+    unique = list(dict.fromkeys([x for x in labels + entities if x]))
+    llm_map: Dict[str, str] = {}
+    if deep and client is not None and unique:
+        try:
+            payload = {f"k{i}": v for i, v in enumerate(unique)}
+            translated = client.translate(payload)
+            if isinstance(translated, dict):
+                for i, original in enumerate(unique):
+                    value = translated.get(f"k{i}")
+                    if isinstance(value, str) and value.strip():
+                        llm_map[original] = value
+        except Exception:
+            llm_map = {}
+
+    def conv(value: str) -> str:
+        if value in llm_map:
+            return llm_map[value]
+        if deep and client is not None and _has_english(value):
+            # 批量没覆盖到时逐条兜底，但只翻长句，避免大量请求
+            return translate_text(value, client=client, deep=True)
+        return translate_text(value)
+
     for node in graph.get("nodes", []):
         item = dict(node)
-        item["label"] = translate_text(node.get("label", ""))
+        item["label"] = conv(node.get("label", ""))
         if "abstract" in item:
             item["abstract"] = translate_text(item["abstract"])
         out["nodes"].append(item)
+
     analysis = dict(graph.get("analysis", {}))
     analysis["shared_entities"] = [
-        {**s, "entity": translate_text(s.get("entity", ""))}
+        {**s, "entity": conv(s.get("entity", ""))}
         for s in analysis.get("shared_entities", [])
     ]
     out["analysis"] = analysis
@@ -199,8 +314,17 @@ def translate_graph(graph: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
-def translate_report(report: str) -> str:
-    return translate_text(report)
+def translate_report(report: str, client: Optional[Any] = None, deep: bool = False) -> str:
+    """翻译对比报告；深度模式用 LLM 保留 Markdown 结构整段翻译。"""
+    if deep and client is not None and report.strip():
+        try:
+            value = translate_text(report, client=client, deep=True)
+            if isinstance(value, str) and value.strip():
+                return value
+        except Exception:
+            pass
+    # 词典模式：逐行翻译，避免把 Markdown 标记整体交给 LLM 时丢失结构
+    return "\n".join(translate_text(line) for line in report.split("\n"))
 
 
 def translate_answer(text: str, client: Optional[Any] = None, deep: bool = False) -> str:

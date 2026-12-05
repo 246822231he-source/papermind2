@@ -47,8 +47,21 @@ en_papers = [
         "confidence": {"datasets": 0.95, "metrics": 0.95},
     },
 ]
+from papermind.graph_export import export_html  # noqa: E402
+from papermind.translator import translate_graph, translate_report, translate_papers  # noqa: E402
+import tempfile  # noqa: E402
+
 en_graph = build_graph(en_papers)
 en_report = generate_report(en_papers, en_graph)
+# 英文示例的图谱用其中文版渲染，避免与中文示范图谱混淆
+en_papers_zh = translate_papers(en_papers)
+en_graph_zh = translate_graph(en_graph)
+en_report_zh = translate_report(en_report)
+with tempfile.NamedTemporaryFile(suffix=".html", delete=False, mode="w", encoding="utf-8") as tf:
+    en_graph_path = tf.name
+export_html(en_graph_zh, en_graph_path, title="PaperMind 科研知识图谱（英文论文示例·中文）")
+en_graph_html = open(en_graph_path, encoding="utf-8").read()
+os.unlink(en_graph_path)
 term_zh_lower = {k.lower(): v for k, v in TERM_ZH.items()}
 
 TEMPLATE = r'''<!DOCTYPE html>
@@ -287,7 +300,8 @@ footer{margin-top:30px;color:var(--muted);font-size:11px;text-align:center}
 <script>
 const DATASETS = {
   cn: {papers: __PAPERS__, graph: __GRAPH__, report: __REPORT__, graphHtml: __GRAPH_HTML__},
-  en: {papers: __EN_PAPERS__, graph: __EN_GRAPH__, report: __EN_REPORT__, graphHtml: __GRAPH_HTML__}
+  en: {papers: __EN_PAPERS_ZH__, graph: __EN_GRAPH_ZH__, report: __EN_REPORT_ZH__, graphHtml: __EN_GRAPH_HTML__,
+       original: {papers: __EN_PAPERS__, report: __EN_REPORT__}}
 };
 const TERM_ZH = __TERM_ZH__;
 const TERM_KEYS = Object.keys(TERM_ZH).sort((a,b) => b.length - a.length);
@@ -348,7 +362,8 @@ function renderPaper(i){
 function renderTable(){
   const cols = ['title','task','method_name','datasets','metrics','baselines','main_results'];
   const head = {title:'论文',task:'研究任务',method_name:'核心方法',datasets:'数据集',metrics:'评价指标',baselines:'基线',main_results:'主要结果'};
-  $('#cmpTable').innerHTML = '<thead><tr>' + cols.map(c => '<th>' + head[c] + '</th>').join('') + '</tr></thead><tbody>' + active.papers.map(p => '<tr>' + cols.map(c => { const v=p[c]; return '<td>' + esc(zh(Array.isArray(v)?v.join('、'):(v||'—'))) + '</td>'; }).join('') + '</tr>').join('') + '</tbody>';
+  const brief = (s, n) => s.length > n ? s.slice(0,n).replace(/[、，, ]+$/,'') + '…' : s;
+  $('#cmpTable').innerHTML = '<thead><tr>' + cols.map(c => '<th>' + head[c] + '</th>').join('') + '</tr></thead><tbody>' + active.papers.map(p => '<tr>' + cols.map(c => { const v=p[c]; const full = zh(Array.isArray(v)?v.join('、'):(v||'—')); const lim = c==='title'?30:(c==='datasets'||c==='metrics'||c==='baselines'?22:34); return '<td title="'+esc(full)+'">' + esc(brief(full, lim)) + '</td>'; }).join('') + '</tr>').join('') + '</tbody>';
 }
 function mdToHtml(md){
   return md.split('\n').map(rawLine => {
@@ -494,6 +509,10 @@ html = (TEMPLATE
         .replace("__EN_PAPERS__", json.dumps(en_papers, ensure_ascii=False))
         .replace("__EN_GRAPH__", json.dumps(en_graph, ensure_ascii=False))
         .replace("__EN_REPORT__", json.dumps(en_report, ensure_ascii=False))
+        .replace("__EN_PAPERS_ZH__", json.dumps(en_papers_zh, ensure_ascii=False))
+        .replace("__EN_GRAPH_ZH__", json.dumps(en_graph_zh, ensure_ascii=False))
+        .replace("__EN_REPORT_ZH__", json.dumps(en_report_zh, ensure_ascii=False))
+        .replace("__EN_GRAPH_HTML__", json.dumps(en_graph_html, ensure_ascii=False).replace("</script>", "<\\/script>").replace("<!--", "<\\!--"))
         .replace("__TERM_ZH__", json.dumps(term_zh_lower, ensure_ascii=False)))
 out = os.path.join(BASE, "ui.html")
 with open(out, "w", encoding="utf-8") as f:
