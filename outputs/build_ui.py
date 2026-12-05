@@ -1,0 +1,408 @@
+"""Generate a self-contained interactive PaperMind UI preview from pipeline outputs."""
+import json
+import os
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+papers = json.load(open(os.path.join(BASE, "papers.json"), encoding="utf-8"))
+graph = json.load(open(os.path.join(BASE, "graph.json"), encoding="utf-8"))
+report = open(os.path.join(BASE, "comparison_report.md"), encoding="utf-8").read()
+graph_html = open(os.path.join(BASE, "graph.html"), encoding="utf-8").read()
+
+TEMPLATE = r'''<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaperMind · AI 科研论文分析与知识图谱平台</title>
+<style>
+:root{
+  --bg:#f7f9f8; --panel:#ffffff; --ink:#1c2b26; --muted:#64756e; --line:#dde7e1;
+  --accent:#1f7a56; --accent-soft:#e7f4ed; --accent-2:#3b82a6; --warn:#b26a00;
+  --shadow:0 1px 3px rgba(21,56,42,.06),0 8px 24px rgba(21,56,42,.05);
+  --radius:14px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+button,input,select{font:inherit}
+.app{display:grid;grid-template-columns:272px 1fr;min-height:100vh}
+.sidebar{background:#eef4f1;border-right:1px solid var(--line);padding:22px 18px;position:sticky;top:0;height:100vh;overflow:auto}
+.sidebar h3{margin:0 0 8px;font-size:14px;color:var(--accent);letter-spacing:.04em}
+.sidebar .grp{margin-bottom:26px}
+.sidebar label{display:block;font-size:12px;color:var(--muted);margin:9px 0 5px}
+.sidebar .note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:9px;padding:8px 12px;cursor:pointer;transition:.15s}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;width:100%;font-weight:600;padding:10px}
+.btn.primary:hover{background:#196449;color:#fff}
+.btn.sm{padding:5px 10px;font-size:12px}
+input[type=text],input[type=password],select{width:100%;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff;color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:7px 0;cursor:pointer}
+.check input{margin-top:3px;accent-color:var(--accent)}
+.radio{display:flex;gap:8px;align-items:center;font-size:13px;margin:7px 0;cursor:pointer}
+.radio input{accent-color:var(--accent)}
+.main{padding:26px 30px 60px;max-width:1500px;width:100%;margin:0 auto}
+header h1{font-size:25px;margin:0 0 4px;letter-spacing:-.01em}
+header p{margin:0;color:var(--muted);font-size:13px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0 18px}
+.metric{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:15px 18px;box-shadow:var(--shadow)}
+.metric .v{font-size:27px;font-weight:700;color:var(--accent);line-height:1.2}
+.metric .k{font-size:12px;color:var(--muted);margin-top:3px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:20px;flex-wrap:wrap}
+.tab{border:0;background:transparent;padding:10px 16px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;font-weight:600}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow)}
+.panel h2{font-size:18px;margin:0 0 16px}
+.cols{display:grid;grid-template-columns:1.15fr 1fr;gap:26px}
+.kv{margin:0 0 10px}
+.kv b{color:var(--muted);font-weight:500;font-size:12px;display:inline-block;min-width:88px}
+.list{margin:6px 0 16px;padding-left:18px}
+.list li{margin:4px 0}
+.sec-title{font-size:13px;font-weight:700;color:var(--accent);margin:18px 0 6px;border-left:3px solid var(--accent);padding-left:8px}
+details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:14px 0;background:#fbfdfc}
+summary{cursor:pointer;font-weight:600;color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin:10px 0 20px}
+th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+th{background:#f0f6f2;color:#23483a;font-weight:600;white-space:nowrap}
+tr:nth-child(even) td{background:#fcfdfc}
+.report{background:#fbfdfc;border:1px solid var(--line);border-radius:10px;padding:16px 20px;font-size:13px}
+.report h3{margin:16px 0 6px;font-size:15px;color:var(--accent)}
+.report h4{margin:12px 0 4px;font-size:13px}
+.report p{margin:5px 0}
+.graph-wrap{display:grid;grid-template-columns:1fr 300px;gap:18px}
+svg{width:100%;height:560px;background:radial-gradient(circle at 50% 45%,#fbfefc,#f2f7f4);border:1px solid var(--line);border-radius:12px}
+.node{cursor:pointer;transition:opacity .15s}
+.node circle{stroke:#fff;stroke-width:1.6}
+.node text{font-size:10px;fill:#26382f;pointer-events:none}
+.node:hover circle{stroke:#1f7a56;stroke-width:3}
+.node.dim{opacity:.16}
+.edge{stroke:#b8cbc1;stroke-width:1;transition:.15s}
+.edge.hot{stroke:#1f7a56;stroke-width:2.6}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:8px 0 14px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.side-card{background:#fbfdfc;border:1px solid var(--line);border-radius:12px;padding:16px;max-height:560px;overflow:auto}
+.side-card h4{margin:0 0 8px;font-size:14px;color:var(--accent)}
+.chip{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:20px;padding:3px 10px;font-size:11px;margin:3px 4px 3px 0;cursor:pointer}
+.chip:hover{background:var(--accent);color:#fff}
+.qa-input{display:flex;gap:8px;margin-bottom:14px}
+.qa-input input{flex:1}
+.examples{margin-bottom:16px;font-size:12px;color:var(--muted)}
+.examples .chip{margin-right:6px}
+.answer{background:var(--accent-soft);border-left:4px solid var(--accent);border-radius:8px;padding:14px 16px;margin:12px 0}
+.answer .tag{font-size:11px;color:var(--accent);font-weight:700}
+.evidence{border:1px solid var(--line);border-radius:9px;padding:10px 13px;margin:8px 0;background:#fcfdfc;font-size:12.5px}
+.evidence b{color:var(--accent-2)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s .7s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+.hidden{display:none!important}
+.empty{text-align:center;padding:90px 20px;color:var(--muted)}
+.empty .big{font-size:40px;margin-bottom:10px}
+footer{margin-top:30px;color:var(--muted);font-size:11px;text-align:center}
+@media(max-width:1000px){.app{grid-template-columns:1fr}.sidebar{position:static;height:auto}.metrics{grid-template-columns:repeat(2,1fr)}.cols,.graph-wrap{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="grp">
+      <h3>① 论文来源</h3>
+      <label>上传论文 PDF / TXT / MD</label>
+      <input type="file" id="fileInput" multiple accept=".pdf,.txt,.md" style="font-size:12px">
+      <label class="check"><input type="checkbox" id="useDemo" checked><span>使用示范论文库（3 篇多肽主题）</span></label>
+      <div class="note" id="fileNote">PDF 解析需要 pypdf；未安装时请上传 TXT/MD。演示界面使用内置解析结果。</div>
+    </div>
+    <div class="grp">
+      <h3>② 抽取模式</h3>
+      <label>免费模型预设</label>
+      <select id="presetSelect">
+        <option value="glm-4-flash" selected>智谱 GLM-4-Flash（永久免费）</option>
+        <option value="glm-4.7-flash">智谱 GLM-4.7-Flash（永久免费）</option>
+        <option value="qwen">硅基流动 Qwen2.5-7B（永久免费）</option>
+        <option value="ernie">百度千帆 ERNIE-Speed（永久免费）</option>
+        <option value="openai">OpenAI 官方（付费）</option>
+      </select>
+      <div class="note" id="presetNote">永久免费，128K 上下文，中文论文抽取效果好；推荐首选。<br>免费 Key 领取：<a href="https://open.bigmodel.cn/" target="_blank">open.bigmodel.cn</a></div>
+      <label class="radio"><input type="radio" name="mode" value="api" checked><span>OpenAI 兼容 API（推荐）</span></label>
+      <label class="radio"><input type="radio" name="mode" value="rule"><span>内置规则（无需密钥）</span></label>
+      <div id="apiBox">
+        <label>API Key</label><input type="password" id="apiKey" placeholder="粘贴免费领取的 Key">
+        <label>Base URL</label><input type="text" id="baseUrl" value="https://open.bigmodel.cn/api/paas/v4">
+        <label>模型名</label><input type="text" id="modelName" value="glm-4-flash">
+      </div>
+    </div>
+    <div class="grp">
+      <h3>③ 运行</h3>
+      <label>分块字符数：<b id="chunkVal">1200</b></label>
+      <input type="range" id="chunkSize" min="600" max="2000" step="100" value="1200">
+      <div style="height:10px"></div>
+      <button class="btn primary" id="runBtn">开始解析论文库</button>
+      <div class="note">本演示页用内置数据展示界面效果；真实 AI 抽取请在 Streamlit 应用中填入免费 Key 后运行。</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header>
+      <h1>📚 PaperMind · AI 科研论文分析与知识图谱平台</h1>
+      <p>Research Intelligence · Literature Mining · Knowledge Graph｜课程演示版　·　主题示范：多肽智能设计</p>
+    </header>
+
+    <div id="emptyState" class="empty">
+      <div class="big">📄</div>
+      <div>请在左侧配置论文来源，然后点击「开始解析论文库」。</div>
+      <div style="margin-top:6px;font-size:12px">也可以运行 <code>python3 run_demo.py</code> 查看离线演示。</div>
+    </div>
+
+    <div id="loaded" class="hidden">
+      <div class="metrics">
+        <div class="metric"><div class="v" id="mPapers">0</div><div class="k">论文数量</div></div>
+        <div class="metric"><div class="v" id="mChunks">18</div><div class="k">文本块</div></div>
+        <div class="metric"><div class="v" id="mNodes">0</div><div class="k">图谱节点</div></div>
+        <div class="metric"><div class="v" id="mShared">0</div><div class="k">跨论文共享实体</div></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="t1">论文智能解析</button>
+        <button class="tab" data-tab="t2">多论文对比</button>
+        <button class="tab" data-tab="t3">科研知识图谱</button>
+        <button class="tab" data-tab="t4">智能问答（带引用）</button>
+      </div>
+
+      <section class="panel" id="t1">
+        <h2>论文结构化抽取结果</h2>
+        <label style="font-size:12px;color:var(--muted)">选择论文</label>
+        <select id="paperSelect" style="max-width:560px;margin:6px 0 18px"></select>
+        <div class="cols">
+          <div>
+            <div class="kv"><b>标题</b><span id="pTitle"></span></div>
+            <div class="kv"><b>作者</b><span id="pAuthors"></span></div>
+            <div class="kv"><b>年份 / 来源</b><span id="pVenue"></span></div>
+            <div class="kv"><b>研究任务</b><span id="pTask"></span></div>
+            <div class="kv"><b>核心方法</b><span id="pMethod"></span></div>
+            <div class="kv"><b>数据集</b><span id="pData"></span></div>
+            <div class="kv"><b>评价指标</b><span id="pMetrics"></span></div>
+            <div class="sec-title">摘要</div><div id="pAbstract"></div>
+          </div>
+          <div>
+            <div class="sec-title">主要贡献</div><ul class="list" id="pContrib"></ul>
+            <div class="sec-title">实验结果</div><ul class="list" id="pResults"></ul>
+            <div class="sec-title">局限与未来工作</div><ul class="list" id="pLim"></ul>
+          </div>
+        </div>
+        <details><summary>查看章节切分</summary><div id="pSections"></div></details>
+        <button class="btn sm" id="dlPapers">下载结构化抽取 JSON</button>
+      </section>
+
+      <section class="panel hidden" id="t2">
+        <h2>多篇论文横向对比</h2>
+        <div style="overflow:auto"><table id="cmpTable"></table></div>
+        <div class="sec-title">自动生成分析报告</div>
+        <div class="report" id="report"></div>
+        <div style="margin-top:14px"><button class="btn sm" id="dlReport">下载对比报告 Markdown</button></div>
+      </section>
+
+      <section class="panel hidden" id="t3">
+        <h2>科研知识图谱</h2>
+        <div class="legend" id="legend"></div>
+        <div class="graph-wrap">
+          <svg id="graph" viewBox="0 0 900 560" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="side-card">
+            <h4>节点详情</h4>
+            <div id="nodeDetail" style="font-size:13px;color:var(--muted)">点击图中任意节点查看详情。</div>
+            <h4 style="margin-top:18px">跨论文共享实体</h4>
+            <div id="shared"></div>
+          </div>
+        </div>
+        <div style="margin-top:14px;display:flex;gap:8px">
+          <button class="btn sm" id="dlGraph">下载知识图谱 HTML</button>
+          <button class="btn sm" id="openGraph">在新窗口打开独立图谱</button>
+        </div>
+      </section>
+
+      <section class="panel hidden" id="t4">
+        <h2>基于论文知识库的智能问答</h2>
+        <div class="examples">示例问题：<span class="chip q">环肽结构预测和序列设计使用了哪些方法？</span><span class="chip q">哪些论文使用了深度学习？</span><span class="chip q">主动学习解决了什么问题？</span></div>
+        <div class="qa-input"><input type="text" id="question" value="环肽结构预测和序列设计使用了哪些方法？"><button class="btn primary" id="askBtn" style="width:auto">提问</button></div>
+        <div id="qaResult"></div>
+      </section>
+
+      <footer>PaperMind · 《人工智能基础与应用》课程作业演示 · 数据来自 run_demo.py 解析结果</footer>
+    </div>
+  </main>
+</div>
+
+<script>
+const PAPERS = __PAPERS__;
+const GRAPH = __GRAPH__;
+const REPORT = __REPORT__;
+const GRAPH_HTML = __GRAPH_HTML__;
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => Array.from(document.querySelectorAll(s));
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dl = (name, text, mime) => { const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:mime})); a.download=name; a.click(); URL.revokeObjectURL(a.href); };
+
+const PRESETS = {
+  'glm-4-flash': {base:'https://open.bigmodel.cn/api/paas/v4', model:'glm-4-flash', note:'永久免费，128K 上下文，中文论文抽取效果好；推荐首选。', url:'https://open.bigmodel.cn/'},
+  'glm-4.7-flash': {base:'https://open.bigmodel.cn/api/paas/v4', model:'glm-4.7-flash', note:'永久免费，200K 上下文，长论文更稳；需控制台确认模型可用。', url:'https://open.bigmodel.cn/'},
+  'qwen': {base:'https://api.siliconflow.cn/v1', model:'Qwen/Qwen2.5-7B-Instruct', note:'9B 以下模型永久免费；国内低延迟。', url:'https://cloud.siliconflow.cn/'},
+  'ernie': {base:'https://qianfan.baidubce.com/v2', model:'ernie-speed-128k', note:'Speed 系列长期免费；需实名后领取。', url:'https://console.bce.baidu.com/qianfan/'},
+  'openai': {base:'https://api.openai.com/v1', model:'gpt-4o-mini', note:'付费服务，质量稳定；仅在有预算时选择。', url:'https://platform.openai.com/'}
+};
+$('#presetSelect').addEventListener('change', e => {
+  const p = PRESETS[e.target.value];
+  $('#baseUrl').value = p.base; $('#modelName').value = p.model;
+  $('#presetNote').innerHTML = esc(p.note) + '<br>领取 Key：<a href="'+p.url+'" target="_blank">'+esc(p.url)+'</a>';
+});
+$$('input[name=mode]').forEach(r => r.addEventListener('change', () => $('#apiBox').classList.toggle('hidden', r.value !== 'api' || !r.checked)));
+$('#chunkSize').addEventListener('input', e => $('#chunkVal').textContent = e.target.value);
+$('#fileInput').addEventListener('change', e => {
+  const names = Array.from(e.target.files).map(f => f.name);
+  $('#fileNote').textContent = names.length ? '已选择：' + names.join('、') + '（演示界面使用内置解析结果）' : 'PDF 解析需要 pypdf；未安装时请上传 TXT/MD。';
+});
+
+function renderPaper(i){
+  const p = PAPERS[i];
+  $('#pTitle').textContent = p.title || '';
+  $('#pAuthors').textContent = (p.authors || []).join('、') || '—';
+  $('#pVenue').textContent = (p.year || '—') + ' / ' + (p.venue || '—');
+  $('#pTask').textContent = p.task || '—';
+  $('#pMethod').textContent = p.method_name || '—';
+  $('#pData').textContent = (p.datasets || []).join('、') || '—';
+  $('#pMetrics').textContent = (p.metrics || []).join('、') || '—';
+  $('#pAbstract').textContent = p.abstract || '—';
+  const fill = (sel, arr) => $(sel).innerHTML = (arr || []).length ? arr.map(x => '<li>' + esc(x) + '</li>').join('') : '<li>—</li>';
+  fill('#pContrib', p.contributions); fill('#pResults', p.main_results);
+  fill('#pLim', (p.limitations || []).concat(p.future_work || []));
+  const secs = (p.sections || {});
+  const keys = Object.keys(secs);
+  $('#pSections').innerHTML = keys.length ? keys.map(k => '<div class="sec-title">' + esc(k) + '</div><div>' + esc(String(secs[k]).slice(0,1200)) + '</div>').join('') : '<div style="font-size:12px;color:var(--muted)">章节切分结果未在结构化数据中保存；可在 Streamlit 应用中查看。</div>';
+}
+function renderTable(){
+  const cols = ['title','task','method_name','datasets','metrics','baselines','main_results'];
+  const head = {title:'论文',task:'研究任务',method_name:'核心方法',datasets:'数据集',metrics:'评价指标',baselines:'基线',main_results:'主要结果'};
+  $('#cmpTable').innerHTML = '<thead><tr>' + cols.map(c => '<th>' + head[c] + '</th>').join('') + '</tr></thead><tbody>' + PAPERS.map(p => '<tr>' + cols.map(c => { const v=p[c]; return '<td>' + esc(Array.isArray(v)?v.join('、'):(v||'—')) + '</td>'; }).join('') + '</tr>').join('') + '</tbody>';
+}
+function mdToHtml(md){
+  return md.split('\n').map(line => {
+    if(/^### /.test(line)) return '<h3>' + esc(line.slice(4)) + '</h3>';
+    if(/^## /.test(line)) return '<h3>' + esc(line.slice(3)) + '</h3>';
+    if(/^# /.test(line)) return '<h3>' + esc(line.slice(2)) + '</h3>';
+    if(/^[-*] /.test(line)) return '<p style="padding-left:14px">• ' + esc(line.slice(2)) + '</p>';
+    if(!line.trim()) return '';
+    return '<p>' + esc(line) + '</p>';
+  }).join('');
+}
+const COLORS = {paper:'#1f7a56',method:'#3b82a6',concept:'#b26a00',task:'#7b5ab5',dataset:'#c2556b',metric:'#4b8b8b'};
+const TYPE_ORDER = Object.keys(COLORS);
+function layoutGraph(){
+  const nodes = GRAPH.nodes, W=900, H=560, cx=450, cy=280;
+  TYPE_ORDER.forEach((type, ti) => {
+    const group = nodes.filter(n => n.type === type);
+    const r = 90 + ti * 42;
+    group.forEach((n, i) => {
+      const a = (i / Math.max(1,group.length)) * Math.PI * 2 - Math.PI/2 + ti*0.35;
+      n._x = cx + Math.cos(a) * r * 1.35;
+      n._y = cy + Math.sin(a) * r * 0.82;
+    });
+  });
+}
+function renderGraph(){
+  layoutGraph();
+  const byId = {}; GRAPH.nodes.forEach(n => byId[n.id] = n);
+  $('#legend').innerHTML = TYPE_ORDER.map(t => '<span><i style="background:'+COLORS[t]+'"></i>'+t+'</span>').join('');
+  const edges = GRAPH.edges.map((e,i) => {
+    const a=byId[e.source], b=byId[e.target]; if(!a||!b) return '';
+    return '<line class="edge" data-i="'+i+'" data-s="'+esc(e.source)+'" data-t="'+esc(e.target)+'" x1="'+a._x+'" y1="'+a._y+'" x2="'+b._x+'" y2="'+b._y+'"><title>'+esc(e.type)+'</title></line>';
+  }).join('');
+  const nodes = GRAPH.nodes.map(n => {
+    const c=COLORS[n.type]||'#777', r = n.type==='paper'?9:6.5;
+    return '<g class="node" data-id="'+esc(n.id)+'"><circle cx="'+n._x+'" cy="'+n._y+'" r="'+r+'" fill="'+c+'"/><text x="'+(n._x+r+4)+'" y="'+(n._y+3)+'">'+esc(String(n.label).slice(0,18))+'</text><title>'+esc(n.type+' · '+n.label)+'</title></g>';
+  }).join('');
+  $('#graph').innerHTML = edges + nodes;
+  $$('#graph .node').forEach(g => g.addEventListener('click', () => selectNode(g.dataset.id)));
+  const shared = GRAPH.analysis.shared_entities || [];
+  $('#shared').innerHTML = shared.map(s => '<span class="chip shared" data-entity="'+esc(s.entity)+'">'+esc(s.entity)+' · '+s.paper_count+' 篇</span>').join('');
+  $$('#shared .chip').forEach(c => c.addEventListener('click', () => {
+    const hit = GRAPH.nodes.find(n => n.label === c.dataset.entity);
+    if(hit) selectNode(hit.id);
+  }));
+}
+function selectNode(id){
+  const n = GRAPH.nodes.find(x => x.id === id); if(!n) return;
+  const connected = new Set([id]);
+  GRAPH.edges.forEach(e => { if(e.source===id) connected.add(e.target); if(e.target===id) connected.add(e.source); });
+  $$('#graph .node').forEach(g => g.classList.toggle('dim', !connected.has(g.dataset.id)));
+  $$('#graph .edge').forEach(l => l.classList.toggle('hot', l.dataset.s===id || l.dataset.t===id));
+  const rel = GRAPH.edges.filter(e => e.source===id||e.target===id).slice(0,8).map(e => {
+    const other = e.source===id ? e.target : e.source;
+    const label = (GRAPH.nodes.find(x=>x.id===other)||{}).label || other;
+    return '<li>'+esc(e.type)+' → '+esc(label)+'</li>';
+  }).join('');
+  $('#nodeDetail').innerHTML = '<div style="font-weight:700;color:var(--ink)">'+esc(n.label)+'</div>'+
+    '<div style="font-size:12px;color:var(--muted);margin:4px 0 8px">类型：'+esc(n.type)+'</div>'+
+    (n.abstract ? '<div style="font-size:12px">'+esc(n.abstract.slice(0,320))+'…</div>' : '')+
+    '<div class="sec-title">关联</div><ul class="list" style="font-size:12px">'+(rel||'<li>—</li>')+'</ul>';
+}
+function answer(){
+  const q = $('#question').value.trim(); if(!q) return;
+  $('#qaResult').innerHTML = '<div class="answer"><span class="spin"></span>正在检索论文知识库…</div>';
+  setTimeout(() => {
+    const keys = q.replace(/[？?，。、！!]/g,' ').split(/\s+/).filter(x => x.length >= 2);
+    const scored = [];
+    PAPERS.forEach(p => {
+      const hay = [p.title,p.abstract,p.task,p.method_name,(p.keywords||[]).join(' '),(p.contributions||[]).join(' '),(p.main_results||[]).join(' ')].join(' ');
+      let sc = 0; keys.forEach(k => { if(hay.includes(k)) sc += 2; });
+      if(sc) scored.push({p, sc});
+    });
+    scored.sort((a,b) => b.sc - a.sc);
+    const top = scored.length ? scored.slice(0,2).map(x=>x.p) : PAPERS.slice(0,2);
+    const methods = top.map(p => '《'+p.title+'》使用了 '+p.method_name+'，面向 '+p.task+'，在 '+(p.datasets||[]).join('、')+' 上以 '+(p.metrics||[]).join('、')+' 评估。').join('\n');
+    const answerText = '根据论文知识库检索，相关问题涉及 '+top.length+' 篇论文。\n'+methods+'\n以上结论均可回溯到下方证据片段。';
+    const evs = top.map(p => ({c:p.title, t:(p.abstract||'').slice(0,420), s:p.confidence||'—'}));
+    $('#qaResult').innerHTML = '<div class="answer"><div class="tag">回答 · TF-IDF 关键词检索 + 证据回溯（配置免费 Key 后可切换大模型问答）</div><div>'+esc(answerText).replace(/\n/g,'<br>')+'</div></div>'+
+      '<div class="sec-title">证据来源</div>'+evs.map((e,i)=>'<div class="evidence"><b>['+(i+1)+'] '+esc(e.c)+' · 置信度 '+esc(e.s)+'</b><div style="margin-top:5px">'+esc(e.t)+'…</div></div>').join('');
+  }, 650);
+}
+
+$('#runBtn').addEventListener('click', function(){
+  const btn = this;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>正在解析 '+(( $('#useDemo').checked ? 3 : 0 ))+' 篇论文…';
+  setTimeout(() => {
+    btn.disabled = false; btn.textContent = '重新解析论文库';
+    $('#emptyState').classList.add('hidden'); $('#loaded').classList.remove('hidden');
+    $('#mPapers').textContent = PAPERS.length;
+    $('#mChunks').textContent = $('#chunkVal').textContent === '1200' ? 18 : Math.round(18 * 1200 / parseInt($('#chunkVal').value));
+    $('#mNodes').textContent = GRAPH.analysis.node_count;
+    $('#mShared').textContent = GRAPH.analysis.shared_entities.length;
+    $('#paperSelect').innerHTML = PAPERS.map((p,i) => '<option value="'+i+'">'+esc(p.title)+'</option>').join('');
+    renderPaper(0); renderTable(); $('#report').innerHTML = mdToHtml(REPORT); renderGraph();
+    window.scrollTo({top:0, behavior:'smooth'});
+  }, 900);
+});
+$('#paperSelect').addEventListener('change', e => renderPaper(parseInt(e.target.value)));
+$$('.tab').forEach(t => t.addEventListener('click', () => {
+  $$('.tab').forEach(x => x.classList.toggle('active', x === t));
+  ['t1','t2','t3','t4'].forEach(id => $('#'+id).classList.toggle('hidden', id !== t.dataset.tab));
+}));
+$('#askBtn').addEventListener('click', answer);
+$('#question').addEventListener('keydown', e => { if(e.key==='Enter') answer(); });
+$$('.chip.q').forEach(c => c.addEventListener('click', () => { $('#question').value = c.textContent; answer(); }));
+$('#dlPapers').addEventListener('click', () => dl('papermind_papers.json', JSON.stringify(PAPERS,null,2), 'application/json'));
+$('#dlReport').addEventListener('click', () => dl('papermind_report.md', REPORT, 'text/markdown'));
+$('#dlGraph').addEventListener('click', () => dl('papermind_graph.html', GRAPH_HTML, 'text/html'));
+$('#openGraph').addEventListener('click', () => {
+  const w = window.open('', '_blank');
+  if(w) w.document.write(GRAPH_HTML);
+});
+</script>
+</body>
+</html>'''
+
+html = (TEMPLATE
+        .replace("__PAPERS__", json.dumps(papers, ensure_ascii=False))
+        .replace("__GRAPH__", json.dumps(graph, ensure_ascii=False))
+        .replace("__REPORT__", json.dumps(report, ensure_ascii=False))
+        .replace("__GRAPH_HTML__", json.dumps(graph_html, ensure_ascii=False).replace("</script>", "<\\/script>").replace("<!--", "<\\!--")))
+out = os.path.join(BASE, "ui.html")
+with open(out, "w", encoding="utf-8") as f:
+    f.write(html)
+print("Generated", out, len(html), "chars")

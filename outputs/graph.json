@@ -1,0 +1,666 @@
+{
+  "nodes": [
+    {
+      "id": "paper:基于图神经网络的环肽结构预测方法研究",
+      "label": "基于图神经网络的环肽结构预测方法研究",
+      "type": "paper",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ],
+      "year": "2024",
+      "abstract": "环肽由于环化骨架带来的构象约束，在药物发现中具有重要价值，但实验结构解析成本高。本文提出一种基于图神经网络的环肽结构预测方法 CycloGraph，将氨基酸残基建模为节点，将肽键与空间邻近关系建模为边，并结合 ESM-2 蛋白质语言模型提取的序列表征。方法在 CYCLOPep-DB 数据集上进行评估，采用 RMSD 与 TM-score 作为评价指标。"
+    },
+    {
+      "id": "method:CycloGraph",
+      "label": "CycloGraph",
+      "type": "method",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "id": "method:ESM-2",
+      "label": "ESM-2",
+      "type": "method",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "id": "concept:图神经网络",
+      "label": "图神经网络",
+      "type": "concept",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "id": "method:图注意力网络",
+      "label": "图注意力网络",
+      "type": "method",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "id": "concept:环肽",
+      "label": "环肽",
+      "type": "concept",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure",
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "id": "concept:多肽设计",
+      "label": "多肽设计",
+      "type": "concept",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure",
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "id": "task:结构预测",
+      "label": "结构预测",
+      "type": "task",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "id": "concept:深度学习",
+      "label": "深度学习",
+      "type": "concept",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure",
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "id": "concept:主动学习",
+      "label": "主动学习",
+      "type": "concept",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure",
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "id": "concept:蛋白质语言模型",
+      "label": "蛋白质语言模型",
+      "type": "concept",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "id": "concept:药物发现",
+      "label": "药物发现",
+      "type": "concept",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "id": "task:分子性质预测",
+      "label": "分子性质预测",
+      "type": "task",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "id": "dataset:CYCLOPep-DB",
+      "label": "CYCLOPep-DB",
+      "type": "dataset",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "id": "metric:RMSD",
+      "label": "RMSD",
+      "type": "metric",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "id": "metric:TM-score",
+      "label": "TM-score",
+      "type": "metric",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "id": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
+      "label": "抗菌肽序列设计与活性预测的多任务学习框架",
+      "type": "paper",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ],
+      "year": "2025",
+      "abstract": "抗菌肽是应对耐药菌感染的重要候选分子，但序列空间巨大，实验筛选效率低。本文提出 MultiTask-AMP 框架，将抗菌活性分类与最小抑菌浓度回归作为两个相关任务联合建模。模型在 AMPdb 数据集上训练，使用 AUC 与敏感性作为主要评价指标。"
+    },
+    {
+      "id": "method:MultiTask-AMP",
+      "label": "MultiTask-AMP",
+      "type": "method",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "id": "method:一维卷积",
+      "label": "一维卷积",
+      "type": "method",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "id": "method:双向长短期记忆网络",
+      "label": "双向长短期记忆网络",
+      "type": "method",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "id": "concept:抗菌肽",
+      "label": "抗菌肽",
+      "type": "concept",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "id": "task:序列设计",
+      "label": "序列设计",
+      "type": "task",
+      "papers": [
+        "paper2_paper2_amp_design",
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "id": "task:活性预测",
+      "label": "活性预测",
+      "type": "task",
+      "papers": [
+        "paper2_paper2_amp_design",
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "id": "concept:耐药菌",
+      "label": "耐药菌",
+      "type": "concept",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "id": "task:候选生成",
+      "label": "候选生成",
+      "type": "task",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "id": "dataset:AMPdb",
+      "label": "AMPdb",
+      "type": "dataset",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "id": "metric:AUC",
+      "label": "AUC",
+      "type": "metric",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "id": "metric:敏感性",
+      "label": "敏感性",
+      "type": "metric",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "id": "metric:最小抑菌浓度",
+      "label": "最小抑菌浓度",
+      "type": "metric",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "id": "paper:ProteinMPNN 与主动学习结合的环肽序列优化",
+      "label": "ProteinMPNN 与主动学习结合的环肽序列优化",
+      "type": "paper",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ],
+      "year": "2025",
+      "abstract": "环肽序列优化需要在巨大序列空间中寻找高活性候选。本文将 ProteinMPNN 结构与序列生成能力与主动学习策略结合，在 PeptideBench 数据集上开展环肽序列设计实验，采用 Hit rate 与结合亲和力作为评价指标。"
+    },
+    {
+      "id": "method:ProteinMPNN",
+      "label": "ProteinMPNN",
+      "type": "method",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "id": "task:序列优化",
+      "label": "序列优化",
+      "type": "task",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "id": "dataset:PeptideBench",
+      "label": "PeptideBench",
+      "type": "dataset",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "id": "metric:Hit rate",
+      "label": "Hit rate",
+      "type": "metric",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "id": "metric:结合亲和力",
+      "label": "结合亲和力",
+      "type": "metric",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "source": "paper:基于图神经网络的环肽结构预测方法研究",
+      "target": "method:CycloGraph",
+      "type": "使用方法",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "source": "paper:基于图神经网络的环肽结构预测方法研究",
+      "target": "method:ESM-2",
+      "type": "使用方法",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "source": "paper:基于图神经网络的环肽结构预测方法研究",
+      "target": "concept:图神经网络",
+      "type": "涉及概念",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "source": "paper:基于图神经网络的环肽结构预测方法研究",
+      "target": "method:图注意力网络",
+      "type": "使用方法",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "source": "paper:基于图神经网络的环肽结构预测方法研究",
+      "target": "concept:环肽",
+      "type": "涉及概念",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "source": "paper:基于图神经网络的环肽结构预测方法研究",
+      "target": "concept:多肽设计",
+      "type": "涉及概念",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "source": "paper:基于图神经网络的环肽结构预测方法研究",
+      "target": "task:结构预测",
+      "type": "研究任务",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "source": "paper:基于图神经网络的环肽结构预测方法研究",
+      "target": "concept:深度学习",
+      "type": "涉及概念",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "source": "paper:基于图神经网络的环肽结构预测方法研究",
+      "target": "concept:主动学习",
+      "type": "涉及概念",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "source": "paper:基于图神经网络的环肽结构预测方法研究",
+      "target": "concept:蛋白质语言模型",
+      "type": "涉及概念",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "source": "paper:基于图神经网络的环肽结构预测方法研究",
+      "target": "concept:药物发现",
+      "type": "涉及概念",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "source": "paper:基于图神经网络的环肽结构预测方法研究",
+      "target": "task:分子性质预测",
+      "type": "研究任务",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "source": "paper:基于图神经网络的环肽结构预测方法研究",
+      "target": "dataset:CYCLOPep-DB",
+      "type": "使用数据集",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "source": "paper:基于图神经网络的环肽结构预测方法研究",
+      "target": "metric:RMSD",
+      "type": "报告指标",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "source": "paper:基于图神经网络的环肽结构预测方法研究",
+      "target": "metric:TM-score",
+      "type": "报告指标",
+      "papers": [
+        "paper1_paper1_cyclic_peptide_structure"
+      ]
+    },
+    {
+      "source": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
+      "target": "method:MultiTask-AMP",
+      "type": "使用方法",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "source": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
+      "target": "method:一维卷积",
+      "type": "使用方法",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "source": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
+      "target": "method:双向长短期记忆网络",
+      "type": "使用方法",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "source": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
+      "target": "concept:抗菌肽",
+      "type": "涉及概念",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "source": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
+      "target": "task:序列设计",
+      "type": "研究任务",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "source": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
+      "target": "task:活性预测",
+      "type": "研究任务",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "source": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
+      "target": "concept:深度学习",
+      "type": "涉及概念",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "source": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
+      "target": "concept:耐药菌",
+      "type": "涉及概念",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "source": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
+      "target": "task:候选生成",
+      "type": "研究任务",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "source": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
+      "target": "dataset:AMPdb",
+      "type": "使用数据集",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "source": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
+      "target": "metric:AUC",
+      "type": "报告指标",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "source": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
+      "target": "metric:敏感性",
+      "type": "报告指标",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "source": "paper:抗菌肽序列设计与活性预测的多任务学习框架",
+      "target": "metric:最小抑菌浓度",
+      "type": "报告指标",
+      "papers": [
+        "paper2_paper2_amp_design"
+      ]
+    },
+    {
+      "source": "paper:ProteinMPNN 与主动学习结合的环肽序列优化",
+      "target": "method:ProteinMPNN",
+      "type": "使用方法",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "source": "paper:ProteinMPNN 与主动学习结合的环肽序列优化",
+      "target": "concept:主动学习",
+      "type": "涉及概念",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "source": "paper:ProteinMPNN 与主动学习结合的环肽序列优化",
+      "target": "concept:环肽",
+      "type": "涉及概念",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "source": "paper:ProteinMPNN 与主动学习结合的环肽序列优化",
+      "target": "concept:多肽设计",
+      "type": "涉及概念",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "source": "paper:ProteinMPNN 与主动学习结合的环肽序列优化",
+      "target": "task:序列设计",
+      "type": "研究任务",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "source": "paper:ProteinMPNN 与主动学习结合的环肽序列优化",
+      "target": "task:活性预测",
+      "type": "研究任务",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "source": "paper:ProteinMPNN 与主动学习结合的环肽序列优化",
+      "target": "task:序列优化",
+      "type": "研究任务",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "source": "paper:ProteinMPNN 与主动学习结合的环肽序列优化",
+      "target": "dataset:PeptideBench",
+      "type": "使用数据集",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "source": "paper:ProteinMPNN 与主动学习结合的环肽序列优化",
+      "target": "metric:Hit rate",
+      "type": "报告指标",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    },
+    {
+      "source": "paper:ProteinMPNN 与主动学习结合的环肽序列优化",
+      "target": "metric:结合亲和力",
+      "type": "报告指标",
+      "papers": [
+        "paper3_paper3_proteinmpnn_active_learning"
+      ]
+    }
+  ],
+  "analysis": {
+    "node_count": 35,
+    "edge_count": 38,
+    "shared_entities": [
+      {
+        "entity": "环肽",
+        "papers": [
+          "paper1_paper1_cyclic_peptide_structure",
+          "paper3_paper3_proteinmpnn_active_learning"
+        ],
+        "paper_count": 2
+      },
+      {
+        "entity": "多肽设计",
+        "papers": [
+          "paper1_paper1_cyclic_peptide_structure",
+          "paper3_paper3_proteinmpnn_active_learning"
+        ],
+        "paper_count": 2
+      },
+      {
+        "entity": "深度学习",
+        "papers": [
+          "paper1_paper1_cyclic_peptide_structure",
+          "paper2_paper2_amp_design"
+        ],
+        "paper_count": 2
+      },
+      {
+        "entity": "主动学习",
+        "papers": [
+          "paper1_paper1_cyclic_peptide_structure",
+          "paper3_paper3_proteinmpnn_active_learning"
+        ],
+        "paper_count": 2
+      },
+      {
+        "entity": "序列设计",
+        "papers": [
+          "paper2_paper2_amp_design",
+          "paper3_paper3_proteinmpnn_active_learning"
+        ],
+        "paper_count": 2
+      },
+      {
+        "entity": "活性预测",
+        "papers": [
+          "paper2_paper2_amp_design",
+          "paper3_paper3_proteinmpnn_active_learning"
+        ],
+        "paper_count": 2
+      }
+    ],
+    "type_counts": {
+      "paper": 3,
+      "method": 7,
+      "concept": 9,
+      "task": 6,
+      "dataset": 3,
+      "metric": 7
+    },
+    "networkx_nodes": "NetworkX 未安装，使用内置图结构",
+    "networkx_edges": null
+  }
+}

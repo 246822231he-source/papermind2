@@ -1,0 +1,183 @@
+[
+  {
+    "schema_version": "1.0",
+    "extractor": "heuristic",
+    "doc_id": "paper1_paper1_cyclic_peptide_structure",
+    "source_file": "paper1_cyclic_peptide_structure.txt",
+    "title": "基于图神经网络的环肽结构预测方法研究",
+    "authors": [
+      "示例作者 A",
+      "示例作者 B"
+    ],
+    "year": "2024",
+    "venue": "课程示范数据集",
+    "abstract": "环肽由于环化骨架带来的构象约束，在药物发现中具有重要价值，但实验结构解析成本高。本文提出一种基于图神经网络的环肽结构预测方法 CycloGraph，将氨基酸残基建模为节点，将肽键与空间邻近关系建模为边，并结合 ESM-2 蛋白质语言模型提取的序列表征。方法在 CYCLOPep-DB 数据集上进行评估，采用 RMSD 与 TM-score 作为评价指标。",
+    "research_problem": "环肽结构预测是多肽设计中的关键环节",
+    "task": "结构预测、分子性质预测",
+    "method_name": "CycloGraph、ESM-2、图神经网络、图注意力网络",
+    "contributions": [
+      "本文提出一种基于图神经网络的环肽结构预测方法 CycloGraph，将氨基酸残基建模为节点，将肽键与空间邻近关系建模为边，并结合 ESM-2 蛋白质语言模型提取的序列表征",
+      "方法：本文提出 CycloGraph 模型",
+      "训练采用监督学习，损失函数结合坐标误差与键长约束"
+    ],
+    "methodology": "本文提出 CycloGraph 模型。首先使用 ESM-2 生成残基级嵌入；其次构建残基图，节点包含氨基酸类型、电荷与疏水性特征，边包含序列相邻与空间距离信息；最后使用图注意力网络预测残基坐标并还原环肽三维结构。训练采用监督学习，损失函数结合坐标误差与键长约束。",
+    "datasets": [
+      "CYCLOPep-DB"
+    ],
+    "baselines": [],
+    "metrics": [
+      "RMSD",
+      "TM-score"
+    ],
+    "main_results": [
+      "标题：基于图神经网络的环肽结构预测方法研究\n作者：示例作者 A, 示例作者 B\n年份：2024\n来源：课程示范数据集\n\n摘要：环肽由于环化骨架带来的构象约束，在药物发现中具有重要价值，但实验结构解析成本高",
+      "数据集：实验使用 CYCLOPep-DB，包含约 1200 条具有实验结构的环肽样本，按 8:1:1 划分训练集、验证集与测试集",
+      "实验结果：CycloGraph 在测试集上的平均 RMSD 为 1.82 Å，TM-score 为 0.86，优于 CNN 与 SVM 基线方法"
+    ],
+    "limitations": [
+      "局限在于对非天然氨基酸与特殊修饰的处理仍不足，未来工作将引入更多修饰类型与主动学习策略"
+    ],
+    "future_work": [
+      "局限在于对非天然氨基酸与特殊修饰的处理仍不足，未来工作将引入更多修饰类型与主动学习策略"
+    ],
+    "related_papers": [],
+    "keywords": [
+      "环肽",
+      "多肽设计",
+      "结构预测",
+      "深度学习",
+      "图神经网络",
+      "主动学习",
+      "蛋白质语言模型",
+      "药物发现",
+      "CycloGraph",
+      "ESM-2",
+      "图注意力网络",
+      "分子性质预测"
+    ],
+    "confidence": {
+      "datasets": 0.95,
+      "baselines": 0.4,
+      "metrics": 0.95,
+      "methodology": 0.85
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "extractor": "heuristic",
+    "doc_id": "paper2_paper2_amp_design",
+    "source_file": "paper2_amp_design.txt",
+    "title": "抗菌肽序列设计与活性预测的多任务学习框架",
+    "authors": [
+      "示例作者 C",
+      "示例作者 D"
+    ],
+    "year": "2025",
+    "venue": "课程示范数据集",
+    "abstract": "抗菌肽是应对耐药菌感染的重要候选分子，但序列空间巨大，实验筛选效率低。本文提出 MultiTask-AMP 框架，将抗菌活性分类与最小抑菌浓度回归作为两个相关任务联合建模。模型在 AMPdb 数据集上训练，使用 AUC 与敏感性作为主要评价指标。",
+    "research_problem": "抗菌肽设计通常依赖经验规则与高通量筛选，成本高、周期长",
+    "task": "序列设计、活性预测、候选生成",
+    "method_name": "MultiTask-AMP、一维卷积、双向长短期记忆网络",
+    "contributions": [
+      "本文提出 MultiTask-AMP 框架，将抗菌活性分类与最小抑菌浓度回归作为两个相关任务联合建模",
+      "局限在于对新型抗菌机制的可解释性不足，未来将结合注意力权重与体外实验验证进行机制分析"
+    ],
+    "methodology": "MultiTask-AMP 采用共享编码器与任务特定预测头。共享编码器由一维卷积与双向长短期记忆网络组成，用于捕获局部基序与长程依赖；两个预测头分别输出抗菌概率与最小抑菌浓度估计。训练时采用加权损失函数平衡分类与回归任务。",
+    "datasets": [
+      "AMPdb"
+    ],
+    "baselines": [],
+    "metrics": [
+      "AUC",
+      "敏感性",
+      "最小抑菌浓度"
+    ],
+    "main_results": [
+      "标题：抗菌肽序列设计与活性预测的多任务学习框架\n作者：示例作者 C, 示例作者 D\n年份：2025\n来源：课程示范数据集\n\n摘要：抗菌肽是应对耐药菌感染的重要候选分子，但序列空间巨大，实验筛选效率低",
+      "数据集：实验使用 AMPdb，包含阳性抗菌肽与阴性对照序列",
+      "实验结果：MultiTask-AMP 在测试集上取得 AUC 0.91、敏感性 0.87，较单任务 CNN 基线提升约 5.8%"
+    ],
+    "limitations": [
+      "局限在于对新型抗菌机制的可解释性不足，未来将结合注意力权重与体外实验验证进行机制分析"
+    ],
+    "future_work": [
+      "局限在于对新型抗菌机制的可解释性不足，未来将结合注意力权重与体外实验验证进行机制分析"
+    ],
+    "related_papers": [],
+    "keywords": [
+      "抗菌肽",
+      "序列设计",
+      "活性预测",
+      "深度学习",
+      "耐药菌",
+      "MultiTask-AMP",
+      "一维卷积",
+      "双向长短期记忆网络",
+      "候选生成"
+    ],
+    "confidence": {
+      "datasets": 0.95,
+      "baselines": 0.4,
+      "metrics": 0.95,
+      "methodology": 0.85
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "extractor": "heuristic",
+    "doc_id": "paper3_paper3_proteinmpnn_active_learning",
+    "source_file": "paper3_proteinmpnn_active_learning.txt",
+    "title": "ProteinMPNN 与主动学习结合的环肽序列优化",
+    "authors": [
+      "示例作者 E",
+      "示例作者 F"
+    ],
+    "year": "2025",
+    "venue": "课程示范数据集",
+    "abstract": "环肽序列优化需要在巨大序列空间中寻找高活性候选。本文将 ProteinMPNN 结构与序列生成能力与主动学习策略结合，在 PeptideBench 数据集上开展环肽序列设计实验，采用 Hit rate 与结合亲和力作为评价指标。",
+    "research_problem": "主动学习可以通过迭代选择高信息量样本，提高实验筛选效率",
+    "task": "序列设计、活性预测、序列优化",
+    "method_name": "ProteinMPNN、主动学习",
+    "contributions": [
+      "标题：ProteinMPNN 与主动学习结合的环肽序列优化\n作者：示例作者 E, 示例作者 F\n年份：2025\n来源：课程示范数据集\n\n摘要：环肽序列优化需要在巨大序列空间中寻找高活性候选",
+      "本文将 ProteinMPNN 结构与序列生成能力与主动学习策略结合，在 PeptideBench 数据集上开展环肽序列设计实验，采用 Hit rate 与结合亲和力作为评价指标",
+      "实验结果：与随机采样相比，主动学习策略在第 3 轮将 Hit rate 从 12% 提升至 27%，并发现多个具有较高结合亲和力的候选序列"
+    ],
+    "methodology": "首先利用环肽骨架作为输入，使用 ProteinMPNN 生成候选序列；其次用不确定性采样选择高信息量候选进行活性评估；最后将新评估样本加入训练集，更新活性预测模型。该流程形成“生成—筛选—验证—更新”的闭环。",
+    "datasets": [
+      "PeptideBench"
+    ],
+    "baselines": [],
+    "metrics": [
+      "Hit rate",
+      "结合亲和力"
+    ],
+    "main_results": [
+      "本文将 ProteinMPNN 结构与序列生成能力与主动学习策略结合，在 PeptideBench 数据集上开展环肽序列设计实验，采用 Hit rate 与结合亲和力作为评价指标",
+      "ProteinMPNN 能够根据骨架结构生成序列，但生成结果未必满足活性要求",
+      "主动学习可以通过迭代选择高信息量样本，提高实验筛选效率"
+    ],
+    "limitations": [
+      "局限在于模拟验证与真实实验之间仍存在差距，未来工作将引入真实湿实验数据与更精细的亲和力量化指标"
+    ],
+    "future_work": [
+      "局限在于模拟验证与真实实验之间仍存在差距，未来工作将引入真实湿实验数据与更精细的亲和力量化指标"
+    ],
+    "related_papers": [],
+    "keywords": [
+      "环肽",
+      "多肽设计",
+      "序列设计",
+      "活性预测",
+      "主动学习",
+      "ProteinMPNN",
+      "序列优化"
+    ],
+    "confidence": {
+      "datasets": 0.95,
+      "baselines": 0.4,
+      "metrics": 0.95,
+      "methodology": 0.85
+    }
+  }
+]
