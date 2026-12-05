@@ -1,12 +1,55 @@
 """Generate a self-contained interactive PaperMind UI preview from pipeline outputs."""
 import json
 import os
+import sys
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(BASE)
+sys.path.insert(0, ROOT)
+from papermind.core import build_graph, generate_report  # noqa: E402
+from papermind.translator import TERM_ZH  # noqa: E402
+
 papers = json.load(open(os.path.join(BASE, "papers.json"), encoding="utf-8"))
 graph = json.load(open(os.path.join(BASE, "graph.json"), encoding="utf-8"))
 report = open(os.path.join(BASE, "comparison_report.md"), encoding="utf-8").read()
 graph_html = open(os.path.join(BASE, "graph.html"), encoding="utf-8").read()
+
+# 英文论文示例：对应真实 PDF 场景，用于演示"结果翻译成中文"开关
+en_papers = [
+    {
+        "doc_id": "paper_en1", "source_file": "2026-Physicochemical rule-embedded generative modeling for constrained peptide therapeutics.pdf",
+        "title": "2026-Physicochemical rule-embedded generative modeling for constrained peptide therapeutics",
+        "authors": [], "year": "2026", "venue": "",
+        "task": "structure prediction、sequence design、activity prediction、sequence optimization、property prediction、drug discovery",
+        "method_name": "ESM-2、diffusion model、generative model、molecular dynamics、reinforcement learning",
+        "datasets": ["PDB"], "baselines": [], "metrics": ["AUC", "precision", "accuracy", "MIC"],
+        "abstract": "We propose a physicochemical rule-embedded generative model for constrained peptide therapeutics. The approach combines ESM-2 embeddings with a diffusion model to generate novel peptide sequences.",
+        "contributions": ["We introduce a diffusion model that incorporates physicochemical rules for peptide design."],
+        "main_results": ["Our results show that the model achieves higher accuracy and outperforms baseline methods on AUC and MIC prediction."],
+        "limitations": ["However, experimental validation remains a challenge due to high cost."],
+        "future_work": ["Future work will explore in vivo validation."],
+        "keywords": ["cyclic peptide", "peptide design", "diffusion model", "drug discovery"],
+        "confidence": {"datasets": 0.95, "metrics": 0.95},
+    },
+    {
+        "doc_id": "paper_en2", "source_file": "2026-NMI-A generative artificial intelligence approach for peptide antibiotic optimization.pdf",
+        "title": "2026-NMI-A generative artificial intelligence approach for peptide antibiotic optimization",
+        "authors": [], "year": "2026", "venue": "",
+        "task": "sequence optimization、activity prediction",
+        "method_name": "diffusion model、generative model、transformer、molecular dynamics、Bayesian optimization、fine-tuning",
+        "datasets": ["UniProt"], "baselines": [], "metrics": ["Hit rate", "precision", "accuracy", "MIC"],
+        "abstract": "A generative artificial intelligence approach is developed for peptide antibiotic optimization, using a transformer architecture and Bayesian optimization.",
+        "contributions": ["We develop a generative AI framework that optimizes antimicrobial peptide sequences."],
+        "main_results": ["The model achieves a Hit rate of 42% and improves accuracy over fine-tuning baselines."],
+        "limitations": ["Generalization to unseen antibiotic targets remains a challenge."],
+        "future_work": ["Future studies will evaluate low toxicity in vivo."],
+        "keywords": ["antimicrobial peptide", "generative AI", "active learning"],
+        "confidence": {"datasets": 0.95, "metrics": 0.95},
+    },
+]
+en_graph = build_graph(en_papers)
+en_report = generate_report(en_papers, en_graph)
+term_zh_lower = {k.lower(): v for k, v in TERM_ZH.items()}
 
 TEMPLATE = r'''<!DOCTYPE html>
 <html lang="zh-CN">
@@ -138,6 +181,17 @@ footer{margin-top:30px;color:var(--muted);font-size:11px;text-align:center}
       <button class="btn primary" id="runBtn">开始解析论文库</button>
       <div class="note">本演示页用内置数据展示界面效果；真实 AI 抽取请在 Streamlit 应用中填入免费 Key 后运行。</div>
     </div>
+    <div class="grp">
+      <h3>④ 结果翻译</h3>
+      <label class="check"><input type="checkbox" id="translateToggle" checked><span>结果翻译成中文</span></label>
+      <div class="note">开启后任务/方法/数据集/指标等术语即时译为中文；Streamlit 应用勾选“整句深度翻译”后摘要与结论也由大模型翻译。</div>
+      <div style="height:8px"></div>
+      <label>加载数据源</label>
+      <select id="dataSource">
+        <option value="cn">示范论文库（3 篇中文）</option>
+        <option value="en">英文论文示例（2 篇，演示翻译）</option>
+      </select>
+    </div>
   </aside>
 
   <main class="main">
@@ -231,12 +285,27 @@ footer{margin-top:30px;color:var(--muted);font-size:11px;text-align:center}
 </div>
 
 <script>
-const PAPERS = __PAPERS__;
-const GRAPH = __GRAPH__;
-const REPORT = __REPORT__;
-const GRAPH_HTML = __GRAPH_HTML__;
+const DATASETS = {
+  cn: {papers: __PAPERS__, graph: __GRAPH__, report: __REPORT__, graphHtml: __GRAPH_HTML__},
+  en: {papers: __EN_PAPERS__, graph: __EN_GRAPH__, report: __EN_REPORT__, graphHtml: __GRAPH_HTML__}
+};
+const TERM_ZH = __TERM_ZH__;
+const TERM_KEYS = Object.keys(TERM_ZH).sort((a,b) => b.length - a.length);
+const TERM_RE = new RegExp(TERM_KEYS.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi');
+let active = DATASETS.cn;
+let translateOn = true;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
+const zh = (s) => {
+  if(!translateOn || s == null) return s == null ? '' : String(s);
+  return String(s).replace(TERM_RE, (m, off, str) => {
+    const before = off > 0 ? str[off-1] : '';
+    const after = str[off + m.length] || '';
+    if(/[A-Za-z0-9]/.test(before) || /[A-Za-z0-9]/.test(after)) return m;
+    return TERM_ZH[m.toLowerCase()] || m;
+  });
+};
+const zhArr = (arr) => (arr || []).map(x => zh(x));
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dl = (name, text, mime) => { const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:mime})); a.download=name; a.click(); URL.revokeObjectURL(a.href); };
 
@@ -260,29 +329,30 @@ $('#fileInput').addEventListener('change', e => {
 });
 
 function renderPaper(i){
-  const p = PAPERS[i];
-  $('#pTitle').textContent = p.title || '';
-  $('#pAuthors').textContent = (p.authors || []).join('、') || '—';
-  $('#pVenue').textContent = (p.year || '—') + ' / ' + (p.venue || '—');
-  $('#pTask').textContent = p.task || '—';
-  $('#pMethod').textContent = p.method_name || '—';
-  $('#pData').textContent = (p.datasets || []).join('、') || '—';
-  $('#pMetrics').textContent = (p.metrics || []).join('、') || '—';
-  $('#pAbstract').textContent = p.abstract || '—';
-  const fill = (sel, arr) => $(sel).innerHTML = (arr || []).length ? arr.map(x => '<li>' + esc(x) + '</li>').join('') : '<li>—</li>';
+  const p = active.papers[i];
+  $('#pTitle').textContent = zh(p.title || '');
+  $('#pAuthors').textContent = zhArr(p.authors).join('、') || '—';
+  $('#pVenue').textContent = (p.year || '—') + ' / ' + zh(p.venue || '—');
+  $('#pTask').textContent = zh(p.task || '—');
+  $('#pMethod').textContent = zh(p.method_name || '—');
+  $('#pData').textContent = zhArr(p.datasets).join('、') || '—';
+  $('#pMetrics').textContent = zhArr(p.metrics).join('、') || '—';
+  $('#pAbstract').textContent = zh(p.abstract || '—');
+  const fill = (sel, arr) => $(sel).innerHTML = (arr || []).length ? arr.map(x => '<li>' + esc(zh(x)) + '</li>').join('') : '<li>—</li>';
   fill('#pContrib', p.contributions); fill('#pResults', p.main_results);
   fill('#pLim', (p.limitations || []).concat(p.future_work || []));
   const secs = (p.sections || {});
   const keys = Object.keys(secs);
-  $('#pSections').innerHTML = keys.length ? keys.map(k => '<div class="sec-title">' + esc(k) + '</div><div>' + esc(String(secs[k]).slice(0,1200)) + '</div>').join('') : '<div style="font-size:12px;color:var(--muted)">章节切分结果未在结构化数据中保存；可在 Streamlit 应用中查看。</div>';
+  $('#pSections').innerHTML = keys.length ? keys.map(k => '<div class="sec-title">' + esc(zh(k)) + '</div><div>' + esc(zh(String(secs[k]).slice(0,1200))) + '</div>').join('') : '<div style="font-size:12px;color:var(--muted)">章节切分结果未在结构化数据中保存；可在 Streamlit 应用中查看。</div>';
 }
 function renderTable(){
   const cols = ['title','task','method_name','datasets','metrics','baselines','main_results'];
   const head = {title:'论文',task:'研究任务',method_name:'核心方法',datasets:'数据集',metrics:'评价指标',baselines:'基线',main_results:'主要结果'};
-  $('#cmpTable').innerHTML = '<thead><tr>' + cols.map(c => '<th>' + head[c] + '</th>').join('') + '</tr></thead><tbody>' + PAPERS.map(p => '<tr>' + cols.map(c => { const v=p[c]; return '<td>' + esc(Array.isArray(v)?v.join('、'):(v||'—')) + '</td>'; }).join('') + '</tr>').join('') + '</tbody>';
+  $('#cmpTable').innerHTML = '<thead><tr>' + cols.map(c => '<th>' + head[c] + '</th>').join('') + '</tr></thead><tbody>' + active.papers.map(p => '<tr>' + cols.map(c => { const v=p[c]; return '<td>' + esc(zh(Array.isArray(v)?v.join('、'):(v||'—'))) + '</td>'; }).join('') + '</tr>').join('') + '</tbody>';
 }
 function mdToHtml(md){
-  return md.split('\n').map(line => {
+  return md.split('\n').map(rawLine => {
+    const line = zh(rawLine);
     if(/^### /.test(line)) return '<h3>' + esc(line.slice(4)) + '</h3>';
     if(/^## /.test(line)) return '<h3>' + esc(line.slice(3)) + '</h3>';
     if(/^# /.test(line)) return '<h3>' + esc(line.slice(2)) + '</h3>';
@@ -294,7 +364,7 @@ function mdToHtml(md){
 const COLORS = {paper:'#1f7a56',method:'#3b82a6',concept:'#b26a00',task:'#7b5ab5',dataset:'#c2556b',metric:'#4b8b8b'};
 const TYPE_ORDER = Object.keys(COLORS);
 function layoutGraph(){
-  const nodes = GRAPH.nodes, W=900, H=560, cx=450, cy=280;
+  const nodes = active.graph.nodes, W=900, H=560, cx=450, cy=280;
   TYPE_ORDER.forEach((type, ti) => {
     const group = nodes.filter(n => n.type === type);
     const r = 90 + ti * 42;
@@ -307,37 +377,37 @@ function layoutGraph(){
 }
 function renderGraph(){
   layoutGraph();
-  const byId = {}; GRAPH.nodes.forEach(n => byId[n.id] = n);
+  const byId = {}; active.graph.nodes.forEach(n => byId[n.id] = n);
   $('#legend').innerHTML = TYPE_ORDER.map(t => '<span><i style="background:'+COLORS[t]+'"></i>'+t+'</span>').join('');
-  const edges = GRAPH.edges.map((e,i) => {
+  const edges = active.graph.edges.map((e,i) => {
     const a=byId[e.source], b=byId[e.target]; if(!a||!b) return '';
     return '<line class="edge" data-i="'+i+'" data-s="'+esc(e.source)+'" data-t="'+esc(e.target)+'" x1="'+a._x+'" y1="'+a._y+'" x2="'+b._x+'" y2="'+b._y+'"><title>'+esc(e.type)+'</title></line>';
   }).join('');
-  const nodes = GRAPH.nodes.map(n => {
+  const nodes = active.graph.nodes.map(n => {
     const c=COLORS[n.type]||'#777', r = n.type==='paper'?9:6.5;
-    return '<g class="node" data-id="'+esc(n.id)+'"><circle cx="'+n._x+'" cy="'+n._y+'" r="'+r+'" fill="'+c+'"/><text x="'+(n._x+r+4)+'" y="'+(n._y+3)+'">'+esc(String(n.label).slice(0,18))+'</text><title>'+esc(n.type+' · '+n.label)+'</title></g>';
+    return '<g class="node" data-id="'+esc(n.id)+'"><circle cx="'+n._x+'" cy="'+n._y+'" r="'+r+'" fill="'+c+'"/><text x="'+(n._x+r+4)+'" y="'+(n._y+3)+'">'+esc(zh(String(n.label).slice(0,18)))+'</text><title>'+esc(n.type+' · '+n.label)+'</title></g>';
   }).join('');
   $('#graph').innerHTML = edges + nodes;
   $$('#graph .node').forEach(g => g.addEventListener('click', () => selectNode(g.dataset.id)));
-  const shared = GRAPH.analysis.shared_entities || [];
-  $('#shared').innerHTML = shared.map(s => '<span class="chip shared" data-entity="'+esc(s.entity)+'">'+esc(s.entity)+' · '+s.paper_count+' 篇</span>').join('');
+  const shared = active.graph.analysis.shared_entities || [];
+  $('#shared').innerHTML = shared.map(s => '<span class="chip shared" data-entity="'+esc(s.entity)+'">'+esc(zh(s.entity))+' · '+s.paper_count+' 篇</span>').join('');
   $$('#shared .chip').forEach(c => c.addEventListener('click', () => {
-    const hit = GRAPH.nodes.find(n => n.label === c.dataset.entity);
+    const hit = active.graph.nodes.find(n => n.label === c.dataset.entity);
     if(hit) selectNode(hit.id);
   }));
 }
 function selectNode(id){
-  const n = GRAPH.nodes.find(x => x.id === id); if(!n) return;
+  const n = active.graph.nodes.find(x => x.id === id); if(!n) return;
   const connected = new Set([id]);
-  GRAPH.edges.forEach(e => { if(e.source===id) connected.add(e.target); if(e.target===id) connected.add(e.source); });
+  active.graph.edges.forEach(e => { if(e.source===id) connected.add(e.target); if(e.target===id) connected.add(e.source); });
   $$('#graph .node').forEach(g => g.classList.toggle('dim', !connected.has(g.dataset.id)));
   $$('#graph .edge').forEach(l => l.classList.toggle('hot', l.dataset.s===id || l.dataset.t===id));
-  const rel = GRAPH.edges.filter(e => e.source===id||e.target===id).slice(0,8).map(e => {
+  const rel = active.graph.edges.filter(e => e.source===id||e.target===id).slice(0,8).map(e => {
     const other = e.source===id ? e.target : e.source;
-    const label = (GRAPH.nodes.find(x=>x.id===other)||{}).label || other;
+    const label = zh((active.graph.nodes.find(x=>x.id===other)||{}).label || other);
     return '<li>'+esc(e.type)+' → '+esc(label)+'</li>';
   }).join('');
-  $('#nodeDetail').innerHTML = '<div style="font-weight:700;color:var(--ink)">'+esc(n.label)+'</div>'+
+  $('#nodeDetail').innerHTML = '<div style="font-weight:700;color:var(--ink)">'+esc(zh(n.label))+'</div>'+
     '<div style="font-size:12px;color:var(--muted);margin:4px 0 8px">类型：'+esc(n.type)+'</div>'+
     (n.abstract ? '<div style="font-size:12px">'+esc(n.abstract.slice(0,320))+'…</div>' : '')+
     '<div class="sec-title">关联</div><ul class="list" style="font-size:12px">'+(rel||'<li>—</li>')+'</ul>';
@@ -348,16 +418,16 @@ function answer(){
   setTimeout(() => {
     const keys = q.replace(/[？?，。、！!]/g,' ').split(/\s+/).filter(x => x.length >= 2);
     const scored = [];
-    PAPERS.forEach(p => {
+    active.papers.forEach(p => {
       const hay = [p.title,p.abstract,p.task,p.method_name,(p.keywords||[]).join(' '),(p.contributions||[]).join(' '),(p.main_results||[]).join(' ')].join(' ');
       let sc = 0; keys.forEach(k => { if(hay.includes(k)) sc += 2; });
       if(sc) scored.push({p, sc});
     });
     scored.sort((a,b) => b.sc - a.sc);
-    const top = scored.length ? scored.slice(0,2).map(x=>x.p) : PAPERS.slice(0,2);
-    const methods = top.map(p => '《'+p.title+'》使用了 '+p.method_name+'，面向 '+p.task+'，在 '+(p.datasets||[]).join('、')+' 上以 '+(p.metrics||[]).join('、')+' 评估。').join('\n');
+    const top = scored.length ? scored.slice(0,2).map(x=>x.p) : active.papers.slice(0,2);
+    const methods = top.map(p => '《'+zh(p.title)+'》使用了 '+zh(p.method_name)+'，面向 '+zh(p.task)+'，在 '+zhArr(p.datasets).join('、')+' 上以 '+zhArr(p.metrics).join('、')+' 评估。').join('\n');
     const answerText = '根据论文知识库检索，相关问题涉及 '+top.length+' 篇论文。\n'+methods+'\n以上结论均可回溯到下方证据片段。';
-    const evs = top.map(p => ({c:p.title, t:(p.abstract||'').slice(0,420), s:p.confidence||'—'}));
+    const evs = top.map(p => ({c:zh(p.title), t:zh((p.abstract||'').slice(0,420)), s:p.confidence||'—'}));
     $('#qaResult').innerHTML = '<div class="answer"><div class="tag">回答 · TF-IDF 关键词检索 + 证据回溯（配置免费 Key 后可切换大模型问答）</div><div>'+esc(answerText).replace(/\n/g,'<br>')+'</div></div>'+
       '<div class="sec-title">证据来源</div>'+evs.map((e,i)=>'<div class="evidence"><b>['+(i+1)+'] '+esc(e.c)+' · 置信度 '+esc(e.s)+'</b><div style="margin-top:5px">'+esc(e.t)+'…</div></div>').join('');
   }, 650);
@@ -369,12 +439,12 @@ $('#runBtn').addEventListener('click', function(){
   setTimeout(() => {
     btn.disabled = false; btn.textContent = '重新解析论文库';
     $('#emptyState').classList.add('hidden'); $('#loaded').classList.remove('hidden');
-    $('#mPapers').textContent = PAPERS.length;
+    $('#mPapers').textContent = active.papers.length;
     $('#mChunks').textContent = $('#chunkVal').textContent === '1200' ? 18 : Math.round(18 * 1200 / parseInt($('#chunkVal').value));
-    $('#mNodes').textContent = GRAPH.analysis.node_count;
-    $('#mShared').textContent = GRAPH.analysis.shared_entities.length;
-    $('#paperSelect').innerHTML = PAPERS.map((p,i) => '<option value="'+i+'">'+esc(p.title)+'</option>').join('');
-    renderPaper(0); renderTable(); $('#report').innerHTML = mdToHtml(REPORT); renderGraph();
+    $('#mNodes').textContent = active.graph.analysis.node_count;
+    $('#mShared').textContent = active.graph.analysis.shared_entities.length;
+    $('#paperSelect').innerHTML = active.papers.map((p,i) => '<option value="'+i+'">'+esc(zh(p.title))+'</option>').join('');
+    renderPaper(0); renderTable(); $('#report').innerHTML = mdToHtml(active.report); renderGraph();
     window.scrollTo({top:0, behavior:'smooth'});
   }, 900);
 });
@@ -386,12 +456,31 @@ $$('.tab').forEach(t => t.addEventListener('click', () => {
 $('#askBtn').addEventListener('click', answer);
 $('#question').addEventListener('keydown', e => { if(e.key==='Enter') answer(); });
 $$('.chip.q').forEach(c => c.addEventListener('click', () => { $('#question').value = c.textContent; answer(); }));
-$('#dlPapers').addEventListener('click', () => dl('papermind_papers.json', JSON.stringify(PAPERS,null,2), 'application/json'));
-$('#dlReport').addEventListener('click', () => dl('papermind_report.md', REPORT, 'text/markdown'));
-$('#dlGraph').addEventListener('click', () => dl('papermind_graph.html', GRAPH_HTML, 'text/html'));
+$('#dlPapers').addEventListener('click', () => dl('papermind_papers.json', JSON.stringify(active.papers,null,2), 'application/json'));
+$('#dlReport').addEventListener('click', () => dl('papermind_report.md', active.report, 'text/markdown'));
+$('#dlGraph').addEventListener('click', () => dl('papermind_graph.html', active.graphHtml, 'text/html'));
 $('#openGraph').addEventListener('click', () => {
   const w = window.open('', '_blank');
-  if(w) w.document.write(GRAPH_HTML);
+  if(w) w.document.write(active.graphHtml);
+});
+
+function refreshAll(){
+  renderPaper(parseInt($('#paperSelect').value || '0'));
+  renderTable();
+  $('#report').innerHTML = mdToHtml(active.report);
+  renderGraph();
+}
+$('#translateToggle').addEventListener('change', e => {
+  translateOn = e.target.checked;
+  if($('#loaded').classList.contains('hidden')) return;
+  $('#paperSelect').innerHTML = active.papers.map((p,i) => '<option value="'+i+'">'+esc(zh(p.title))+'</option>').join('');
+  refreshAll();
+});
+$('#dataSource').addEventListener('change', e => {
+  active = DATASETS[e.target.value];
+  translateOn = $('#translateToggle').checked;
+  $('#paperSelect').innerHTML = active.papers.map((p,i) => '<option value="'+i+'">'+esc(zh(p.title))+'</option>').join('');
+  if(!$('#loaded').classList.contains('hidden')) refreshAll();
 });
 </script>
 </body>
@@ -401,7 +490,11 @@ html = (TEMPLATE
         .replace("__PAPERS__", json.dumps(papers, ensure_ascii=False))
         .replace("__GRAPH__", json.dumps(graph, ensure_ascii=False))
         .replace("__REPORT__", json.dumps(report, ensure_ascii=False))
-        .replace("__GRAPH_HTML__", json.dumps(graph_html, ensure_ascii=False).replace("</script>", "<\\/script>").replace("<!--", "<\\!--")))
+        .replace("__GRAPH_HTML__", json.dumps(graph_html, ensure_ascii=False).replace("</script>", "<\\/script>").replace("<!--", "<\\!--"))
+        .replace("__EN_PAPERS__", json.dumps(en_papers, ensure_ascii=False))
+        .replace("__EN_GRAPH__", json.dumps(en_graph, ensure_ascii=False))
+        .replace("__EN_REPORT__", json.dumps(en_report, ensure_ascii=False))
+        .replace("__TERM_ZH__", json.dumps(term_zh_lower, ensure_ascii=False)))
 out = os.path.join(BASE, "ui.html")
 with open(out, "w", encoding="utf-8") as f:
     f.write(html)

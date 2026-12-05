@@ -33,6 +33,13 @@ from papermind.core import (  # noqa: E402
     split_sections,
 )
 from papermind.graph_export import export_html  # noqa: E402
+from papermind.translator import (  # noqa: E402
+    translate_answer,
+    translate_graph,
+    translate_papers,
+    translate_report,
+    translate_text,
+)
 from papermind.llm import (  # noqa: E402
     DEFAULT_PRESET,
     FREE_MODEL_PRESETS,
@@ -79,7 +86,7 @@ def _save_uploads(files) -> List[str]:
 
 
 def _init_state() -> None:
-    for key in ["docs", "papers", "chunks", "graph", "processed"]:
+    for key in ["docs", "papers", "chunks", "graph", "processed", "papers_zh", "graph_zh", "report_zh", "translation_note"]:
         if key not in st.session_state:
             st.session_state[key] = None if key != "processed" else False
 
@@ -123,8 +130,10 @@ with st.sidebar:
         else:
             st.info("当前无 API Key，将使用内置规则模式（已支持中英文论文）。")
 
-    st.header("③ 运行")
+    st.header("③ 运行与显示")
     chunk_size = st.slider("分块字符数", 600, 2000, 1200, step=100)
+    zh_mode = st.checkbox("结果翻译成中文", value=True, help="术语即时翻译；配置 Key 后整句摘要/贡献也由大模型翻译")
+    translate_deep = st.checkbox("整句深度翻译（需 API Key）", value=False, help="调用大模型翻译摘要、贡献、结果、局限；无 Key 或未勾选时只翻译术语")
     run_btn = st.button("开始解析论文库", type="primary", use_container_width=True)
 
 
@@ -160,10 +169,22 @@ if run_btn:
                 for doc in docs:
                     chunks.extend(chunk_text(doc, chunk_size=chunk_size, overlap=min(200, chunk_size // 4)))
                 graph = build_graph(papers)
+                # 生成展示用中文版：术语词典即时翻译；深度翻译需 LLM 且用户勾选。
+                use_deep = bool(translate_deep and client is not None)
+                papers_zh = translate_papers(papers, client=client, deep=use_deep) if zh_mode else []
+                graph_zh = translate_graph(graph) if zh_mode else {}
+                report_zh = translate_report(generate_report(papers, graph)) if zh_mode else ""
                 st.session_state.docs = docs
                 st.session_state.papers = papers
                 st.session_state.chunks = chunks
                 st.session_state.graph = graph
+                st.session_state.papers_zh = papers_zh
+                st.session_state.graph_zh = graph_zh
+                st.session_state.report_zh = report_zh
+                st.session_state.translation_note = (
+                    f"大模型整句翻译（{model}）" if use_deep
+                    else ("内置术语词典翻译（配置 Key 并勾选深度翻译可译整句）" if zh_mode else "未开启翻译")
+                )
                 st.session_state.processed = True
                 extractor_modes = {p.get("extractor") for p in papers}
                 llm_errors = [p.get("llm_error") for p in papers if p.get("llm_error")]
@@ -190,6 +211,11 @@ papers: List[Dict[str, Any]] = st.session_state.papers
 chunks = st.session_state.chunks
 graph = st.session_state.graph
 docs = st.session_state.docs
+# 展示层：勾选翻译时用中文版数据；原始 papers/graph 仍用于下载与检索。
+show_papers = st.session_state.papers_zh if zh_mode and st.session_state.papers_zh else papers
+show_graph = st.session_state.graph_zh if zh_mode and st.session_state.graph_zh else graph
+if zh_mode and st.session_state.translation_note:
+    st.caption(f"🌐 结果翻译：{st.session_state.translation_note}")
 
 c1, c2, c3, c4 = st.columns(4)
 with c1:
@@ -205,9 +231,9 @@ tab1, tab2, tab3, tab4 = st.tabs(["论文智能解析", "多论文对比", "科�
 
 with tab1:
     st.subheader("论文结构化抽取结果")
-    options = [p["title"] for p in papers]
+    options = [p["title"] for p in show_papers]
     selected = st.selectbox("选择论文", options)
-    paper = next(p for p in papers if p["title"] == selected)
+    paper = next(p for p in show_papers if p["title"] == selected)
 
     col_a, col_b = st.columns([1.2, 1])
     with col_a:
@@ -220,6 +246,8 @@ with tab1:
         st.markdown(f"**评价指标：** {'、'.join(paper.get('metrics', []))}")
         st.markdown("**摘要**")
         st.write(paper.get("abstract", ""))
+        if zh_mode and "原文标题" in paper:
+            st.caption(f"原文标题：{paper['原文标题']}")
     with col_b:
         st.markdown("**主要贡献**")
         st.write("\n".join(f"- {x}" for x in paper.get("contributions", [])))
@@ -232,37 +260,42 @@ with tab1:
     if doc:
         with st.expander("查看章节切分"):
             for name, body in split_sections(doc["text"]).items():
-                st.markdown(f"**{name}**")
-                st.write(body[:1200])
+                st.markdown(f"**{translate_text(name) if zh_mode else name}**")
+                st.write(translate_text(body[:1200]) if zh_mode else body[:1200])
 
     st.download_button(
-        "下载结构化抽取 JSON",
-        data=json.dumps(papers, ensure_ascii=False, indent=2),
-        file_name="papermind_papers.json",
+        "下载结构化抽取 JSON" + ("（中文版）" if zh_mode else ""),
+        data=json.dumps(show_papers if zh_mode else papers, ensure_ascii=False, indent=2),
+        file_name="papermind_papers_zh.json" if zh_mode else "papermind_papers.json",
         mime="application/json",
     )
 
 with tab2:
     st.subheader("多篇论文横向对比")
-    rows = compare_papers(papers)
+    rows = compare_papers(show_papers)
     st.dataframe(rows, use_container_width=True)
-    report = generate_report(papers, graph)
+    report = st.session_state.report_zh if zh_mode and st.session_state.report_zh else generate_report(papers, graph)
     st.markdown("### 自动生成分析报告")
     st.markdown(report)
-    st.download_button("下载对比报告 Markdown", data=report, file_name="papermind_report.md", mime="text/markdown")
+    st.download_button(
+        "下载对比报告 Markdown" + ("（中文版）" if zh_mode else ""),
+        data=report,
+        file_name="papermind_report_zh.md" if zh_mode else "papermind_report.md",
+        mime="text/markdown",
+    )
 
 with tab3:
     st.subheader("科研知识图谱")
-    st.json(graph["analysis"])
-    if graph["analysis"]["shared_entities"]:
+    st.json(show_graph["analysis"])
+    if show_graph["analysis"]["shared_entities"]:
         st.markdown("**跨论文共享实体**")
-        for item in graph["analysis"]["shared_entities"]:
+        for item in show_graph["analysis"]["shared_entities"]:
             st.markdown(f"- {item['entity']}：{item['paper_count']} 篇（{'、'.join(item['papers'])}）")
 
     out_dir = os.path.join(ROOT, "outputs")
     os.makedirs(out_dir, exist_ok=True)
     html_path = os.path.join(out_dir, "graph.html")
-    export_html(graph, html_path)
+    export_html(show_graph, html_path)
     with open(html_path, "r", encoding="utf-8") as f:
         html_content = f.read()
     st.components.v1.html(html_content, height=720, scrolling=True)
@@ -274,9 +307,10 @@ with tab4:
     if st.button("提问", type="primary"):
         client = _get_client()
         result = answer_question(question, papers, chunks, llm_client=client)
+        deep_answer = bool(translate_deep and client is not None)
         st.markdown(f"**回答（{result['mode']} 模式）**")
-        st.write(result["answer"])
+        st.write(translate_answer(result["answer"], client=client, deep=deep_answer) if zh_mode else result["answer"])
         st.markdown("**证据来源**")
         for i, ev in enumerate(result["evidence"][:6], start=1):
-            with st.expander(f"[{i}] {ev['citation']}｜相似度 {ev['score']}"):
-                st.write(ev["text"][:1000])
+            with st.expander(f"[{i}] {translate_text(ev['citation']) if zh_mode else ev['citation']}｜相似度 {ev['score']}"):
+                st.write(translate_text(ev["text"][:1000]) if zh_mode else ev["text"][:1000])

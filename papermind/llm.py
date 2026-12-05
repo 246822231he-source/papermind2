@@ -118,6 +118,28 @@ class OpenAICompatibleClient:
             {"role": "user", "content": f"问题：{question}\n\n证据：\n{context}"},
         ], max_tokens=800)
 
+    def translate(self, data: Dict[str, Any]) -> Dict[str, Any]:
+        """把 JSON 中的英文文本值翻译成中文，保持键名不变。失败时由调用方回退词典。"""
+        content = self._chat([
+            {
+                "role": "system",
+                "content": (
+                    "你是科研论文翻译助手。把输入 JSON 里的所有英文文本值翻译成通顺的中文，"
+                    "专有名词（模型名、数据集名、指标缩写）可保留英文并在括号内补充中文。"
+                    "只输出 JSON，键名与列表/字符串结构保持不变，不要输出解释或 Markdown 代码块。"
+                ),
+            },
+            {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
+        ], max_tokens=2000)
+        start = content.find("{")
+        end = content.rfind("}")
+        if start < 0 or end <= start:
+            raise ValueError("LLM 未返回翻译 JSON")
+        result = json.loads(content[start:end + 1])
+        if not isinstance(result, dict):
+            raise ValueError("LLM 翻译结果不是 JSON 对象")
+        return result
+
 
 def get_llm_client() -> Optional[OpenAICompatibleClient]:
     """返回 None 表示使用内置规则模式。"""
