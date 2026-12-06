@@ -149,6 +149,29 @@ TERM_ZH: Dict[str, str] = {
     "generative optimization": "生成式优化",
     "peptide sequences": "多肽序列",
     "through diffusion": "通过扩散",
+    # 整句本地化高频实词：词典模式把英文整句压成中文术语串
+    "predicting": "预测",
+    "predicted": "预测",
+    "prediction": "预测",
+    "predictions": "预测",
+    "optimizing": "优化",
+    "optimized": "优化",
+    "optimize": "优化",
+    "therapeutic": "治疗性",
+    "physicochemical": "物理化学",
+    "automated synthesis": "自动化合成",
+    "automated": "自动化",
+    "approach": "方法",
+    "approaches": "方法",
+    "machine learning (ML)": "机器学习（ML）",
+    "prediction accuracy": "预测准确率",
+    "artificial intelligence": "人工智能",
+    "generative artificial intelligence": "生成式人工智能",
+    "recent advances": "近期进展",
+    "advances": "进展",
+    "residue": "残基",
+    "structures": "结构",
+    "constrained peptide": "受限多肽",
     # 具体模型 / 数据集名（保留英文并补中文）
     "RFpeptides": "RFpeptides 环肽设计模型",
     "AlphaFold2": "AlphaFold2 结构预测模型",
@@ -196,6 +219,36 @@ def _has_english(text: Any) -> bool:
     return isinstance(text, str) and bool(re.search(r"[A-Za-z]{3}", text))
 
 
+# 整句 / 长短语级词典：报告中"任务=...；方法=..."这类英文句子，
+# 逐词替换会留下 "Predicting cyclization outcomes and optimizing ..." 的英文骨架，
+# 这里对整句做精确匹配，直接给出顺畅中文，彻底消除中英混杂。
+PHRASE_ZH: Dict[str, str] = {
+    "cyclopepper: a machine learning platform for predicting cyclization outcomes and optimizing synthesis of therapeutic cyclopeptides":
+        "CycloPepper：预测环化结果并优化治疗性环肽合成的机器学习平台",
+    "physicochemical rule-embedded generative modeling for constrained peptide therapeutics":
+        "面向受限多肽疗法的物理化学规则嵌入生成式建模",
+    "a generative artificial intelligence approach for peptide antibiotic optimization":
+        "基于生成式人工智能的多肽抗生素优化方法",
+    "predicting cyclization outcomes and optimizing the synthesis of therapeutic cyclopeptides using machine learning":
+        "利用机器学习预测环化结果并优化治疗性环肽的合成",
+    "machine learning (ML) approach using CycloBot platform for automated synthesis and CycloPepper platform for prediction":
+        "结合 CycloBot（环肽自动化合成平台）与 CycloPepper（环肽预测平台）的机器学习方法",
+    "standardized dataset of 306 cyclic peptides (2-14 residues)":
+        "包含 306 条环肽（2-14 个残基）的标准化数据集",
+    "generative modeling for constrained peptide therapeutics":
+        "面向受限多肽疗法的生成式建模",
+    "physicochemical rule-embedded generative modeling":
+        "物理化学规则嵌入的生成式建模",
+    "prediction accuracy、prediction consistency": "预测准确率、预测一致性",
+    "prediction accuracy, prediction consistency": "预测准确率、预测一致性",
+    "designing macrocyclic binders against protein targets of interest":
+        "针对目标蛋白设计大环结合物",
+    "de novo design of high-affinity protein-binding macrocycles using deep learning":
+        "基于深度学习从头设计高亲和力蛋白结合大环化合物",
+}
+_PHRASE_ITEMS = sorted(PHRASE_ZH.items(), key=lambda kv: -len(kv[0]))
+
+
 def translate_text(text: Any, client: Optional[Any] = None, deep: bool = False) -> Any:
     """翻译单段文本；deep=True 且提供 client 时调用 LLM，失败自动回退词典。"""
     if not isinstance(text, str) or not text.strip():
@@ -208,7 +261,22 @@ def translate_text(text: Any, client: Optional[Any] = None, deep: bool = False) 
                 return value
         except Exception:
             pass
-    return _TERM_PATTERN.sub(lambda m: _TERM_LOOKUP[m.group(0).lower()], text)
+    # 先做整句级替换：用占位符保护已译出的中文，避免术语词典二次替换造成重复
+    # （例如 CycloBot 已被译为"环肽合成平台"，二次替换会变成"环肽合成平台平台"）。
+    protected: Dict[str, str] = {}
+
+    def _protect(_m, zh_phrase=""):
+        key = f"\x00P{len(protected)}\x00"
+        protected[key] = zh_phrase
+        return key
+
+    for phrase, zh_phrase in _PHRASE_ITEMS:
+        if phrase.lower() in text.lower():
+            text = re.sub(re.escape(phrase), lambda m, v=zh_phrase: _protect(m, v), text, flags=re.IGNORECASE)
+    text = _TERM_PATTERN.sub(lambda m: _TERM_LOOKUP[m.group(0).lower()], text)
+    for key, value in protected.items():
+        text = text.replace(key, value)
+    return text
 
 
 def _translate_value(value: Any) -> Any:

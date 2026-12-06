@@ -63,7 +63,6 @@ st.markdown(
 
 st.title("📚 PaperMind · AI 科研论文分析与知识图谱平台")
 st.caption("Research Intelligence · Literature Mining · Knowledge Graph｜课程演示版")
-st.caption("主题示范：多肽智能设计（环肽结构预测 / 抗菌肽设计 / 活性预测）")
 
 
 def _demo_paths() -> List[str]:
@@ -164,47 +163,56 @@ if run_btn:
     if not paths:
         st.error("请上传论文，或勾选使用示范论文库。")
     else:
-        with st.spinner(f"正在解析 {len(paths)} 篇论文…"):
-            try:
-                docs = load_documents(paths)
-                client = _get_client()
-                papers = extract_all(docs, llm_client=client)
-                chunks = []
-                for doc in docs:
-                    chunks.extend(chunk_text(doc, chunk_size=chunk_size, overlap=min(200, chunk_size // 4)))
-                graph = build_graph(papers)
-                # 生成展示用中文版：术语词典即时翻译；深度翻译需 LLM 且用户勾选。
-                use_deep = bool(translate_deep and client is not None)
-                papers_zh = translate_papers(papers, client=client, deep=use_deep) if zh_mode else []
-                graph_zh = translate_graph(graph, client=client, deep=use_deep) if zh_mode else {}
-                report_zh = translate_report(generate_report(papers, graph), client=client, deep=use_deep) if zh_mode else ""
-                st.session_state.docs = docs
-                st.session_state.papers = papers
-                st.session_state.chunks = chunks
-                st.session_state.graph = graph
-                st.session_state.papers_zh = papers_zh
-                st.session_state.graph_zh = graph_zh
-                st.session_state.report_zh = report_zh
-                st.session_state.translation_note = (
-                    f"大模型整句翻译（{model}，含图谱标签、任务方法与报告）" if use_deep
-                    else ("内置术语词典翻译（未检测到有效 Key，整句可能无法完全翻译）" if zh_mode else "未开启翻译")
+        progress = st.progress(0.0, text="准备解析…")
+        try:
+            def _advance(value: float, label: str) -> None:
+                progress.progress(value, text=label)
+
+            _advance(0.05, f"① 读取 {len(paths)} 篇论文…")
+            docs = load_documents(paths)
+            _advance(0.25, "② 抽取论文结构化信息…")
+            client = _get_client()
+            papers = extract_all(docs, llm_client=client)
+            _advance(0.55, "③ 切分文本块…")
+            chunks = []
+            for doc in docs:
+                chunks.extend(chunk_text(doc, chunk_size=chunk_size, overlap=min(200, chunk_size // 4)))
+            _advance(0.75, "④ 构建科研知识图谱…")
+            graph = build_graph(papers)
+            # 生成展示用中文版：术语词典即时翻译；深度翻译需 LLM 且用户勾选。
+            _advance(0.88, "⑤ 生成中文展示版…")
+            use_deep = bool(translate_deep and client is not None)
+            papers_zh = translate_papers(papers, client=client, deep=use_deep) if zh_mode else []
+            graph_zh = translate_graph(graph, client=client, deep=use_deep) if zh_mode else {}
+            report_zh = translate_report(generate_report(papers, graph), client=client, deep=use_deep) if zh_mode else ""
+            _advance(1.0, "⑥ 解析完成！")
+            st.session_state.docs = docs
+            st.session_state.papers = papers
+            st.session_state.chunks = chunks
+            st.session_state.graph = graph
+            st.session_state.papers_zh = papers_zh
+            st.session_state.graph_zh = graph_zh
+            st.session_state.report_zh = report_zh
+            st.session_state.translation_note = (
+                f"大模型整句翻译（{model}，含图谱标签、任务方法与报告）" if use_deep
+                else ("内置术语词典翻译（未检测到有效 Key，整句可能无法完全翻译）" if zh_mode else "未开启翻译")
+            )
+            st.session_state.processed = True
+            extractor_modes = {p.get("extractor") for p in papers}
+            llm_errors = [p.get("llm_error") for p in papers if p.get("llm_error")]
+            if llm_errors:
+                st.warning(
+                    "大模型调用失败，已自动回退到规则模式。原因："
+                    + llm_errors[0]
+                    + "。请检查 API Key 是否有效、模型名是否正确、预算/额度是否充足。"
                 )
-                st.session_state.processed = True
-                extractor_modes = {p.get("extractor") for p in papers}
-                llm_errors = [p.get("llm_error") for p in papers if p.get("llm_error")]
-                if llm_errors:
-                    st.warning(
-                        "大模型调用失败，已自动回退到规则模式。原因："
-                        + llm_errors[0]
-                        + "。请检查 API Key 是否有效、模型名是否正确、预算/额度是否充足。"
-                    )
-                elif extractor_modes == {"llm"}:
-                    st.success("本次使用大模型抽取（LLM 模式）。")
-                else:
-                    st.info("本次使用内置规则抽取（支持中英文论文）。配置 API Key 可启用大模型。")
-                st.success(f"完成：{len(papers)} 篇论文，{len(chunks)} 个文本块，{graph['analysis']['node_count']} 个图谱节点。")
-            except Exception as exc:
-                st.error(f"解析失败：{exc}")
+            elif extractor_modes == {"llm"}:
+                st.success("本次使用大模型抽取（LLM 模式）。")
+            else:
+                st.info("本次使用内置规则抽取（支持中英文论文）。配置 API Key 可启用大模型。")
+            st.success(f"完成：{len(papers)} 篇论文，{len(chunks)} 个文本块，{graph['analysis']['node_count']} 个图谱节点。")
+        except Exception as exc:
+            st.error(f"解析失败：{exc}")
 
 
 if not st.session_state.processed:

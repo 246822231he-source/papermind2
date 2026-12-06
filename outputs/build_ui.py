@@ -150,6 +150,14 @@ svg{width:100%;height:560px;background:radial-gradient(circle at 50% 45%,#fbfefc
 .evidence b{color:var(--accent-2)}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s .7s linear infinite;vertical-align:-3px;margin-right:6px}
 @keyframes s{to{transform:rotate(360deg)}}
+.progress-box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 15px;margin:15px 0 0}
+.progress-top{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:8px}
+.progress-top b{color:var(--accent);font-variant-numeric:tabular-nums}
+.progress-track{height:8px;background:#e6efe9;border-radius:20px;overflow:hidden}
+.progress-fill{height:100%;width:0%;border-radius:20px;background:linear-gradient(90deg,var(--accent),#4bb187);transition:width .18s ease}
+.progress-steps{display:flex;gap:5px;margin-top:9px}
+.progress-steps i{flex:1;height:3px;background:#e6efe9;border-radius:3px;transition:background .18s ease}
+.progress-steps i.done{background:var(--accent)}
 .hidden{display:none!important}
 .empty{text-align:center;padding:90px 20px;color:var(--muted)}
 .empty .big{font-size:40px;margin-bottom:10px}
@@ -192,6 +200,11 @@ footer{margin-top:30px;color:var(--muted);font-size:11px;text-align:center}
       <input type="range" id="chunkSize" min="600" max="2000" step="100" value="1200">
       <div style="height:10px"></div>
       <button class="btn primary" id="runBtn">开始解析论文库</button>
+      <div id="progressBox" class="progress-box hidden">
+        <div class="progress-top"><span id="progressLabel">准备解析…</span><b id="progressPct">0%</b></div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="progress-steps" id="progressSteps"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
       <div class="note">本演示页用内置数据展示界面效果；真实 AI 抽取请在 Streamlit 应用中填入免费 Key 后运行。</div>
     </div>
     <div class="grp">
@@ -210,7 +223,7 @@ footer{margin-top:30px;color:var(--muted);font-size:11px;text-align:center}
   <main class="main">
     <header>
       <h1>📚 PaperMind · AI 科研论文分析与知识图谱平台</h1>
-      <p>Research Intelligence · Literature Mining · Knowledge Graph｜课程演示版　·　主题示范：多肽智能设计</p>
+      <p>Research Intelligence · Literature Mining · Knowledge Graph｜课程演示版</p>
     </header>
 
     <div id="emptyState" class="empty">
@@ -366,15 +379,27 @@ function renderTable(){
   $('#cmpTable').innerHTML = '<thead><tr>' + cols.map(c => '<th>' + head[c] + '</th>').join('') + '</tr></thead><tbody>' + active.papers.map(p => '<tr>' + cols.map(c => { const v=p[c]; const full = zh(Array.isArray(v)?v.join('、'):(v||'—')); const lim = c==='title'?30:(c==='datasets'||c==='metrics'||c==='baselines'?22:34); return '<td title="'+esc(full)+'">' + esc(brief(full, lim)) + '</td>'; }).join('') + '</tr>').join('') + '</tbody>';
 }
 function mdToHtml(md){
-  return md.split('\n').map(rawLine => {
-    const line = zh(rawLine);
-    if(/^### /.test(line)) return '<h3>' + esc(line.slice(4)) + '</h3>';
-    if(/^## /.test(line)) return '<h3>' + esc(line.slice(3)) + '</h3>';
-    if(/^# /.test(line)) return '<h3>' + esc(line.slice(2)) + '</h3>';
-    if(/^[-*] /.test(line)) return '<p style="padding-left:14px">• ' + esc(line.slice(2)) + '</p>';
-    if(!line.trim()) return '';
-    return '<p>' + esc(line) + '</p>';
-  }).join('');
+  const lines = md.split('\n').map(zh);
+  const out = [];
+  const cells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(s => s.trim());
+  for(let i=0;i<lines.length;i++){
+    const line = lines[i];
+    if(/^\|/.test(line) && i+1 < lines.length && /^\|[\s:\-|]+\|$/.test(lines[i+1].trim())){
+      const head = cells(line); i += 2;
+      const body = [];
+      while(i < lines.length && /^\|/.test(lines[i])){ body.push(cells(lines[i])); i++; }
+      i--;
+      out.push('<div style="overflow:auto"><table><thead><tr>' + head.map(h=>'<th>'+esc(h)+'</th>').join('') + '</tr></thead><tbody>' +
+        body.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('') + '</tbody></table></div>');
+      continue;
+    }
+    if(/^### /.test(line)) out.push('<h3>' + esc(line.slice(4)) + '</h3>');
+    else if(/^## /.test(line)) out.push('<h3>' + esc(line.slice(3)) + '</h3>');
+    else if(/^# /.test(line)) out.push('<h3>' + esc(line.slice(2)) + '</h3>');
+    else if(/^[-*] /.test(line)) out.push('<p style="padding-left:14px">• ' + esc(line.slice(2)) + '</p>');
+    else if(line.trim()) out.push('<p>' + esc(line) + '</p>');
+  }
+  return out.join('');
 }
 const COLORS = {paper:'#1f7a56',method:'#3b82a6',concept:'#b26a00',task:'#7b5ab5',dataset:'#c2556b',metric:'#4b8b8b'};
 const TYPE_ORDER = Object.keys(COLORS);
@@ -448,20 +473,41 @@ function answer(){
   }, 650);
 }
 
+const PARSE_STEPS = [
+  {p:8,  t:'① 读取论文文件…'},
+  {p:24, t:'② 抽取论文结构化信息…'},
+  {p:48, t:'③ 切分文本块…'},
+  {p:68, t:'④ 构建科研知识图谱…'},
+  {p:86, t:'⑤ 生成中文展示版…'},
+  {p:100,t:'⑥ 解析完成！'}
+];
 $('#runBtn').addEventListener('click', function(){
   const btn = this;
-  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>正在解析 '+(( $('#useDemo').checked ? 3 : 0 ))+' 篇论文…';
-  setTimeout(() => {
-    btn.disabled = false; btn.textContent = '重新解析论文库';
-    $('#emptyState').classList.add('hidden'); $('#loaded').classList.remove('hidden');
-    $('#mPapers').textContent = active.papers.length;
-    $('#mChunks').textContent = $('#chunkVal').textContent === '1200' ? 18 : Math.round(18 * 1200 / parseInt($('#chunkVal').value));
-    $('#mNodes').textContent = active.graph.analysis.node_count;
-    $('#mShared').textContent = active.graph.analysis.shared_entities.length;
-    $('#paperSelect').innerHTML = active.papers.map((p,i) => '<option value="'+i+'">'+esc(zh(p.title))+'</option>').join('');
-    renderPaper(0); renderTable(); $('#report').innerHTML = mdToHtml(active.report); renderGraph();
-    window.scrollTo({top:0, behavior:'smooth'});
-  }, 900);
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span>正在解析论文…';
+  const box = $('#progressBox'); box.classList.remove('hidden');
+  const fill = $('#progressFill'), pct = $('#progressPct'), label = $('#progressLabel');
+  const bars = $$('#progressSteps i'); bars.forEach(b => b.classList.remove('done'));
+  fill.style.width = '0%'; pct.textContent = '0%'; label.textContent = '准备解析…';
+  let i = 0;
+  const timer = setInterval(() => {
+    if(i < PARSE_STEPS.length){
+      const s = PARSE_STEPS[i];
+      fill.style.width = s.p + '%'; pct.textContent = s.p + '%'; label.textContent = s.t;
+      bars.forEach((b, idx) => b.classList.toggle('done', idx <= i));
+      i++;
+    } else {
+      clearInterval(timer);
+      btn.disabled = false; btn.textContent = '重新解析论文库';
+      $('#emptyState').classList.add('hidden'); $('#loaded').classList.remove('hidden');
+      $('#mPapers').textContent = active.papers.length;
+      $('#mChunks').textContent = $('#chunkVal').textContent === '1200' ? 18 : Math.round(18 * 1200 / parseInt($('#chunkVal').value));
+      $('#mNodes').textContent = active.graph.analysis.node_count;
+      $('#mShared').textContent = active.graph.analysis.shared_entities.length;
+      $('#paperSelect').innerHTML = active.papers.map((p,i) => '<option value="'+i+'">'+esc(zh(p.title))+'</option>').join('');
+      renderPaper(0); renderTable(); $('#report').innerHTML = mdToHtml(active.report); renderGraph();
+      window.scrollTo({top:0, behavior:'smooth'});
+    }
+  }, 170);
 });
 $('#paperSelect').addEventListener('change', e => renderPaper(parseInt(e.target.value)));
 $$('.tab').forEach(t => t.addEventListener('click', () => {
