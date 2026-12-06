@@ -59,7 +59,9 @@ title, authors(list), year, abstract, research_problem, task, method_name,
 contributions(list), methodology, datasets(list), baselines(list), metrics(list),
 main_results(list), limitations(list), future_work(list), related_papers(list),
 keywords(list), confidence(dict)。
-所有字段值必须来自论文文本，找不到用空字符串或空列表。"""
+所有字段值必须来自论文文本，找不到用空字符串或空列表。
+重要：title/year/task/method_name 必须是字符串（多个方法用顿号连接），
+authors/contributions/datasets/metrics 等标注 (list) 的字段必须是字符串数组。"""
 
 
 class OpenAICompatibleClient:

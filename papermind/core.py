@@ -202,6 +202,65 @@ def _first_sentence_with(text: str, keywords: Iterable[str]) -> str:
     return ""
 
 
+# LLM 有时会把字符串字段输出成列表、把列表字段输出成字符串（字段类型漂移）。
+# 在数据入口统一归一化，避免下游 .split() / '、'.join() 因类型不符而崩溃。
+_TEXT_FIELDS = [
+    "title", "year", "venue", "abstract", "research_problem", "task",
+    "method_name", "methodology",
+]
+_LIST_FIELDS = [
+    "authors", "contributions", "datasets", "baselines", "metrics",
+    "main_results", "limitations", "future_work", "related_papers", "keywords",
+]
+
+
+def _as_text(value: Any) -> str:
+    """把字符串/列表/None 统一转成用顿号连接的字符串。"""
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, (list, tuple)):
+        return "、".join(_as_text(item) for item in value if item not in (None, ""))
+    if isinstance(value, dict):
+        return "、".join(_as_text(v) for v in value.values() if v not in (None, ""))
+    return str(value)
+
+
+def _as_list(value: Any) -> List[str]:
+    """把字符串/列表/None 统一转成字符串列表（兼容顿号、逗号、分号、换行分隔）。"""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        parts = re.split(r"[、,，;；\n\r]+", value)
+        return [p.strip() for p in parts if p.strip()]
+    if isinstance(value, (list, tuple)):
+        return [_as_text(item) for item in value if item not in (None, "")]
+    if isinstance(value, dict):
+        return [_as_text(v) for v in value.values() if v not in (None, "")]
+    return [_as_text(value)]
+
+
+def _normalize_paper(data: Dict[str, Any], doc: Dict[str, Any]) -> Dict[str, Any]:
+    """归一化抽取结果字段类型，并补齐 doc 中的基础元数据。"""
+    out = dict(data)
+    for field in _TEXT_FIELDS:
+        if field in out:
+            out[field] = _as_text(out[field])
+    for field in _LIST_FIELDS:
+        if field in out:
+            out[field] = _as_list(out[field])
+    if not isinstance(out.get("confidence"), dict):
+        out["confidence"] = {}
+    for field in ("doc_id", "source_file", "title", "authors", "year", "venue"):
+        if not out.get(field):
+            out[field] = doc.get(field, "" if field in ("title", "year", "venue") else [])
+    out.setdefault("schema_version", SCHEMA_VERSION)
+    out.setdefault("extractor", "llm")
+    out["abstract"] = out.get("abstract") or _as_text(doc.get("text", ""))[:300]
+    return out
+
+
 def extract_paper(doc: Dict[str, Any], llm_client: Optional[Any] = None) -> Dict[str, Any]:
     """Schema-first extraction with heuristic fallback.
 
@@ -219,11 +278,9 @@ def extract_paper(doc: Dict[str, Any], llm_client: Optional[Any] = None) -> Dict
         try:
             data = llm_client.extract(all_text)
             if isinstance(data, dict) and data.get("title"):
-                data.setdefault("doc_id", doc["doc_id"])
-                data.setdefault("source_file", doc["source_file"])
-                data.setdefault("schema_version", SCHEMA_VERSION)
-                data.setdefault("extractor", "llm")
-                return data
+                # 关键修复：先归一化字段类型，再交给下游构建图谱/报告。
+                # 大模型常把 task/method_name 返回为列表，直接 .split() 会崩溃。
+                return _normalize_paper(data, doc)
         except Exception as exc:
             # 把失败原因随结果返回，方便界面提示，而不是静默回退
             llm_error = f"{type(exc).__name__}: {exc}"
@@ -320,37 +377,39 @@ def build_graph(papers: List[Dict[str, Any]]) -> Dict[str, Any]:
 
     for p in papers:
         pid = p["doc_id"]
-        add_node(_node(p["title"], "paper", pid, {"year": p.get("year", ""), "abstract": p.get("abstract", "")[:200]}))
+        title = _as_text(p.get("title")) or "未命名论文"
+        add_node(_node(title, "paper", pid, {"year": _as_text(p.get("year")), "abstract": _as_text(p.get("abstract"))[:200]}))
 
-        methods = [m for m in p.get("method_name", "").split("、") if m and m != "未识别"]
-        methods += p.get("keywords", [])
+        methods = [m for m in _as_list(p.get("method_name")) if m and m != "未识别"]
+        methods += _as_list(p.get("keywords"))
         methods = list(dict.fromkeys(methods))
 
+        paper_node_id = f"paper:{title}"
         for method in methods:
             if method in TASK_KEYWORDS:
                 add_node(_node(method, "task", pid))
-                add_edge(f"paper:{p['title']}", f"task:{method}", "研究任务", pid)
+                add_edge(paper_node_id, f"task:{method}", "研究任务", pid)
             elif method in CONCEPT_KEYWORDS or method in ["多肽设计", "药物发现", "耐药菌"]:
                 add_node(_node(method, "concept", pid))
-                add_edge(f"paper:{p['title']}", f"concept:{method}", "涉及概念", pid)
+                add_edge(paper_node_id, f"concept:{method}", "涉及概念", pid)
             elif method.startswith("paper") or method == "未识别":
                 continue
             else:
                 add_node(_node(method, "method", pid))
-                add_edge(f"paper:{p['title']}", f"method:{method}", "使用方法", pid)
+                add_edge(paper_node_id, f"method:{method}", "使用方法", pid)
 
-        for task in p.get("task", "").split("、"):
+        for task in _as_list(p.get("task")):
             if task and task != "未识别":
                 add_node(_node(task, "task", pid))
-                add_edge(f"paper:{p['title']}", f"task:{task}", "研究任务", pid)
+                add_edge(paper_node_id, f"task:{task}", "研究任务", pid)
 
-        for dataset in p.get("datasets", []):
+        for dataset in _as_list(p.get("datasets")):
             add_node(_node(dataset, "dataset", pid))
-            add_edge(f"paper:{p['title']}", f"dataset:{dataset}", "使用数据集", pid)
+            add_edge(paper_node_id, f"dataset:{dataset}", "使用数据集", pid)
 
-        for metric in p.get("metrics", []):
+        for metric in _as_list(p.get("metrics")):
             add_node(_node(metric, "metric", pid))
-            add_edge(f"paper:{p['title']}", f"metric:{metric}", "报告指标", pid)
+            add_edge(paper_node_id, f"metric:{metric}", "报告指标", pid)
 
     # 跨论文关联：共享节点自动产生论文间的间接关系，并写入 analysis。
     shared: Dict[str, List[str]] = defaultdict(list)
@@ -388,15 +447,15 @@ def compare_papers(papers: List[Dict[str, Any]]) -> List[Dict[str, str]]:
     rows = []
     for p in papers:
         rows.append({
-            "论文": p["title"],
-            "年份": p.get("year", ""),
-            "研究任务": p.get("task", ""),
-            "核心方法": p.get("method_name", ""),
-            "数据集": "、".join(p.get("datasets", [])),
-            "基线": "、".join(p.get("baselines", [])),
-            "评价指标": "、".join(p.get("metrics", [])),
-            "主要结果": p.get("main_results", [""])[0] if p.get("main_results") else "",
-            "局限": p.get("limitations", [""])[0] if p.get("limitations") else "",
+            "论文": _as_text(p.get("title")),
+            "年份": _as_text(p.get("year")),
+            "研究任务": _as_text(p.get("task")),
+            "核心方法": _as_text(p.get("method_name")),
+            "数据集": "、".join(_as_list(p.get("datasets"))),
+            "基线": "、".join(_as_list(p.get("baselines"))),
+            "评价指标": "、".join(_as_list(p.get("metrics"))),
+            "主要结果": (_as_list(p.get("main_results")) or [""])[0],
+            "局限": (_as_list(p.get("limitations")) or [""])[0],
         })
     return rows
 
@@ -468,10 +527,11 @@ def generate_report(papers: List[Dict[str, Any]], graph: Dict[str, Any]) -> str:
         "",
     ]
     for p in papers:
-        lines.append(f"- **{p['title']}**（{p.get('year', '年份未知')}）：任务={p.get('task')}；方法={p.get('method_name')}；数据集={'、'.join(p.get('datasets', []))}。")
+        lines.append(f"- **{_as_text(p.get('title')) or '未命名论文'}**（{_as_text(p.get('year')) or '年份未知'}）：任务={_as_text(p.get('task'))}；方法={_as_text(p.get('method_name'))}；数据集={'、'.join(_as_list(p.get('datasets')))}。")
     lines += ["", "## 2. 横向对比", "", "| 论文 | 任务 | 方法 | 数据集 | 指标 |", "|---|---|---|---|---|"]
     for p in papers:
-        lines.append(f"| {p['title'][:24]}… | {p.get('task')} | {p.get('method_name')} | {'、'.join(p.get('datasets', []))} | {'、'.join(p.get('metrics', []))} |")
+        title = _as_text(p.get("title")) or "未命名论文"
+        lines.append(f"| {title[:24]}{'…' if len(title) > 24 else ''} | {_as_text(p.get('task'))} | {_as_text(p.get('method_name'))} | {'、'.join(_as_list(p.get('datasets')))} | {'、'.join(_as_list(p.get('metrics')))} |")
     lines += ["", "## 3. 研究关联", ""]
     if graph["analysis"]["shared_entities"]:
         for item in graph["analysis"]["shared_entities"]:
@@ -479,7 +539,7 @@ def generate_report(papers: List[Dict[str, Any]], graph: Dict[str, Any]) -> str:
     else:
         lines.append("- 当前论文集合未发现跨论文共享实体。")
     lines += ["", "## 4. 研究空白建议", ""]
-    all_text = " ".join(" ".join(p.get("keywords", [])) for p in papers)
+    all_text = " ".join(" ".join(_as_list(p.get("keywords"))) for p in papers)
     if "主动学习" not in all_text:
         lines.append("- 可引入主动学习策略，提高候选筛选效率。")
     if "结构预测" in all_text and "序列设计" in all_text:
