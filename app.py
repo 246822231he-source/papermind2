@@ -53,16 +53,39 @@ st.set_page_config(page_title="PaperMind", page_icon="📚", layout="wide")
 st.markdown(
     """
     <style>
-    .block-container {padding-top: 2rem;}
-    .stTabs [data-baseweb="tab"] {font-weight: 700;}
-    .metric-card {background:#f3f7f1;border-radius:12px;padding:12px;}
+    .block-container {padding-top: 2rem; padding-bottom: 4rem;}
+    .stTabs [data-baseweb="tab"] {font-weight: 700; font-size: 14px; padding: 10px 4px;}
+    .stTabs [data-baseweb="tab"]:hover {color:#157a5a;}
+    .stTabs [aria-selected="true"] {color:#157a5a !important; border-bottom-color:#157a5a !important;}
+    .app-header {background:linear-gradient(120deg,#123e30 0%,#17684e 52%,#2a9a73 100%);
+                 border-radius:16px;padding:18px 24px;color:#fff;margin-bottom:4px;
+                 box-shadow:0 10px 28px rgba(18,62,48,.18);}
+    .app-header h1 {font-size:26px;margin:0 0 4px;color:#fff;}
+    .app-header p {margin:0;color:rgba(255,255,255,.82);font-size:12.5px;}
+    div[data-testid="stMetric"] {background:#fff;border:1px solid #e1eae5;border-radius:14px;
+        padding:14px 16px;box-shadow:0 4px 14px rgba(16,60,44,.06);}
+    div[data-testid="stMetric"] label {color:#6b7d76;font-size:12px;}
+    div[data-testid="stMetricValue"] {color:#105c44;font-size:26px;font-weight:800;}
+    div[data-testid="stSidebar"] {background:linear-gradient(180deg,#fbfdfc,#f4f9f6);}
+    .stButton > button {border-radius:10px;}
+    .stButton > button[kind="primary"] {background:linear-gradient(135deg,#157a5a,#1d9870);
+        border-color:transparent;box-shadow:0 4px 14px rgba(21,122,90,.26);font-weight:700;}
+    .stDownloadButton > button {border-radius:10px;}
+    .streamlit-expanderHeader {font-weight:600;color:#105c44;}
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-st.title("📚 PaperMind · AI 科研论文分析与知识图谱平台")
-st.caption("Research Intelligence · Literature Mining · Knowledge Graph｜课程演示版")
+st.markdown(
+    """
+    <div class="app-header">
+      <h1>📚 PaperMind · AI 科研论文分析与知识图谱平台</h1>
+      <p>Research Intelligence · Literature Mining · Knowledge Graph｜课程演示版</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 def _demo_paths() -> List[str]:
